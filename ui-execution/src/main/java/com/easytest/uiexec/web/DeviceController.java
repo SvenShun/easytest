@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -96,6 +97,12 @@ public class DeviceController {
         DeviceEntity device = deviceService.requireDevice(deviceId);
         device.setProjectId(projectId.trim());
         return deviceService.toView(deviceService.save(device));
+    }
+
+    @DeleteMapping("/{deviceId}")
+    @RequireRole({Role.ADMIN})
+    public void deleteDevice(@PathVariable String deviceId) {
+        deviceService.deleteDevice(deviceId);
     }
 
     @GetMapping("/{deviceId}/queue")

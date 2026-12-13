@@ -57,6 +57,8 @@ export const uiexecApi = {
     request<Agent[] | { items?: Agent[] }>('uexec', '/api/v1/ui-execution/agents').then((data) =>
       Array.isArray(data) ? data : data.items || [],
     ),
+  deleteDevice: (deviceId: string) =>
+    request<void>('uexec', `/api/v1/ui-execution/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' }),
   deviceQueue: (deviceId: string) =>
     request<DeviceQueue>('uexec', `/api/v1/ui-execution/devices/${encodeURIComponent(deviceId)}/queue`),
   assignDeviceProject: (deviceId: string, projectId: string) =>

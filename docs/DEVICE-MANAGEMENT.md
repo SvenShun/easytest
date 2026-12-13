@@ -70,6 +70,25 @@ EASYTEST_AGENT_MODE=web EASYTEST_AGENT_WEB_URL=http://127.0.0.1:18090/ EASYTEST_
 Web STEP 支持 CLICK/INPUT/LAUNCH/ASSERT_TEXT/WAIT（HtmlUnit DOM）。
 后续可替换 Playwright/Selenium，不影响平台 STEP 契约与任务模型。
 
+## 真实 USB 手机（Xiaomi 等）
+
+Docker Desktop 无法直接访问宿主机 USB，所以 Docker 内 `device-agent` 默认使用
+`disabled` 模式，不注册模拟设备。真实手机在本机运行 host ADB Agent：
+
+```bash
+brew install android-platform-tools   # 仅首次
+adb devices -l                        # 手机需开启 USB 调试并授权
+./scripts/host-device-agent.sh
+```
+
+Agent 注册地址：
+
+- 回调（容器访问宿主机）：`http://host.docker.internal:8092`
+- 浏览器访问：`http://127.0.0.1:8092/`
+
+设备连接/断开由 adb 热插拔自动同步，无需手工添加。Linux 主机多机环境可将
+`host.docker.internal` 替换为对应宿主机 IP。
+
 ## Docker 中的 Agent
 
 - `device-agent` 容器内部监听 8090，宿主机映射 8090

@@ -185,7 +185,7 @@ services:
       EASYTEST_UIEXEC_URL: http://ui-execution:8081
       EASYTEST_RUNTIME_URL: http://ai-runtime:8095
       EASYTEST_AGENT_TOKEN: ${EASYTEST_AGENT_TOKEN:-change-me-agent-token}
-      EASYTEST_AGENT_MODE: simulated
+      EASYTEST_AGENT_MODE: disabled
       EASYTEST_AGENT_DATA_DIR: /data/agent
     volumes:
       - agent-data:/data/agent

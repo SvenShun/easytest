@@ -90,6 +90,9 @@ export function DevicesPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [keyword, setKeyword] = useState('');
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Device | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const [manageDevice, setManageDevice] = useState<Device | null>(null);
   const [manageShot, setManageShot] = useState('');
@@ -279,6 +282,21 @@ export function DevicesPage() {
       setManageError(safeErrorMessage(err));
     } finally {
       setManageLoading(false);
+    }
+  };
+
+  const deleteDevice = async () => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    try {
+      await uiexecApi.deleteDevice(deleteTarget.deviceId);
+      toastSuccess(`设备 ${deleteTarget.serial} 已删除`);
+      setDeleteTarget(null);
+      await load(true);
+    } catch (err) {
+      toastError(safeErrorMessage(err));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -758,6 +776,7 @@ export function DevicesPage() {
               <span className={cx('live-dot', refreshing && 'is-active')} />
               {updatedAt ? `更新于 ${formatDateTime(updatedAt)}` : '加载中'}
             </span>
+            <Button variant="secondary" icon="server" onClick={() => setConnectOpen(true)}>接入设备</Button>
             <Button variant="secondary" icon="refresh" loading={refreshing} onClick={() => void load(true)}>
               刷新
             </Button>
@@ -950,6 +969,9 @@ export function DevicesPage() {
                         <Button size="sm" variant="secondary" icon="queue" onClick={() => void openQueue(device)}>
                           查看队列
                         </Button>
+                        {user?.role === 'ADMIN' ? (
+                          <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(device)}>删除</Button>
+                        ) : null}
                       </div>
                     </div>
                   </article>
@@ -1443,6 +1465,35 @@ export function DevicesPage() {
             </div>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal open={connectOpen} title="接入真实设备" onClose={() => setConnectOpen(false)}
+        footer={<Button variant="secondary" onClick={() => setConnectOpen(false)}>关闭</Button>}>
+        <div className="form-stack">
+          <div className="field-hint">
+            Docker 中的 device-agent 默认不注册模拟设备。USB 手机需要在本机运行 host ADB Agent，
+            由它自动发现并注册设备。
+          </div>
+          <pre className="shell-output">{`# 1. 安装 adb（macOS）
+brew install android-platform-tools
+
+# 2. 连接手机并授权 USB 调试
+adb devices -l
+
+# 3. 启动 host ADB Agent
+./scripts/host-device-agent.sh`}</pre>
+          <div className="field-hint">启动后设备会自动出现在设备池；无需手动新增。</div>
+        </div>
+      </Modal>
+
+      <Modal open={!!deleteTarget} title="删除设备" onClose={() => { if (!deleteBusy) setDeleteTarget(null); }}
+        closeOnOverlay={!deleteBusy}
+        footer={<><Button variant="secondary" disabled={deleteBusy} onClick={() => setDeleteTarget(null)}>取消</Button>
+          <Button variant="primary" loading={deleteBusy} onClick={() => void deleteDevice()}>删除</Button></>}>
+        <div className="form-stack">
+          <div>确定删除设备 <strong>{deleteTarget?.serial}</strong>？</div>
+          <div className="field-hint">仅删除平台设备记录；不会卸载手机上的应用。设备重新上报后会重新出现。</div>
+        </div>
       </Modal>
 
       <div className="dashboard-footnote">

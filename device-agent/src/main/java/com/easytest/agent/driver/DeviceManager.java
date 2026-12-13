@@ -39,7 +39,8 @@ public class DeviceManager {
         String normalised = configuredMode == null ? "simulated"
                 : configuredMode.trim().toLowerCase(Locale.ROOT);
         if (!"adb".equals(normalised) && !"auto".equals(normalised) && !"sonic".equals(normalised)
-                && !"ios".equals(normalised) && !"wda".equals(normalised) && !"web".equals(normalised)) {
+                && !"ios".equals(normalised) && !"wda".equals(normalised) && !"web".equals(normalised)
+                && !"disabled".equals(normalised)) {
             normalised = "simulated";
         }
         this.mode = normalised;
@@ -80,7 +81,8 @@ public class DeviceManager {
             addWebDevice(properties);
         }
 
-        if ("simulated".equals(mode) || ("auto".equals(mode) && devices.isEmpty())) {
+        if (("simulated".equals(mode) && !"disabled".equals(mode))
+                || ("auto".equals(mode) && devices.isEmpty() && !"disabled".equals(mode))) {
             addSimulatedDevices();
         }
 

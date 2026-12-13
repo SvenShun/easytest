@@ -219,6 +219,14 @@ public class DeviceService {
         return device;
     }
 
+    public synchronized void deleteDevice(String deviceId) {
+        DeviceEntity device = requireDevice(deviceId);
+        if (currentTask(deviceId) != null || !queue.list(deviceId).isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DEVICE_BUSY", "设备正在执行/排队任务，无法删除");
+        }
+        devices.delete(device);
+    }
+
     public DeviceEntity save(DeviceEntity device) {
         return devices.save(device);
     }
