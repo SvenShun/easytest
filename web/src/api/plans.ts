@@ -48,6 +48,12 @@ export const plansApi = {
     request<{ run: PlanRun; items: RunItem[] }>('core', `/api/v1/plan-runs/${encodeURIComponent(runId)}`),
   report: (runId: string) =>
     request<RunReport>('core', `/api/v1/plan-runs/${encodeURIComponent(runId)}/report`),
+  apiReport: (taskId: string) =>
+    request<Record<string, unknown>>('core',
+      `/api/v1/api-execution-proxy/tasks/${encodeURIComponent(taskId)}/report`),
+  scenarioReport: (taskId: string) =>
+    request<Record<string, unknown>>('core',
+      `/api/v1/api-execution-proxy/scenarios/${encodeURIComponent(taskId)}/report`),
   lineage: (runId: string) =>
     request<{ runId: string; planId: string; status?: string; items: Array<Record<string, unknown>> }>(
       'core', `/api/v1/plan-runs/${encodeURIComponent(runId)}/lineage`),

@@ -6,6 +6,7 @@ import com.easytest.core.feature.apicase.ApiCaseRepository;
 import com.easytest.core.feature.casemgmt.ClientCaseRepository;
 import com.easytest.core.feature.casemgmt.ReviewStatus;
 import com.easytest.core.feature.requirement.RequirementRepository;
+import com.easytest.core.feature.project.ProjectContext;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,27 +31,35 @@ public class DashboardController {
     private final PlanRunRepository runs;
     private final PlanRunItemRepository items;
     private final ApiCaseRepository apiCases;
+    private final ProjectContext projectContext;
 
     public DashboardController(ClientCaseRepository cases, RequirementRepository requirements,
                                TestPlanRepository plans, PlanRunRepository runs,
-                               PlanRunItemRepository items, ApiCaseRepository apiCases) {
+                               PlanRunItemRepository items, ApiCaseRepository apiCases,
+                               ProjectContext projectContext) {
         this.cases = cases;
         this.requirements = requirements;
         this.plans = plans;
         this.runs = runs;
         this.items = items;
         this.apiCases = apiCases;
+        this.projectContext = projectContext;
     }
 
     @GetMapping
     public DashboardView summary() {
-        long totalCases = cases.count();
-        long approved = cases.countByReviewStatus(ReviewStatus.APPROVED);
-        long totalRequirements = requirements.count();
-        long totalPlans = plans.count();
-        long totalApiCases = apiCases.count();
+        String projectId = projectContext.currentProjectId();
+        long totalCases = cases.countByProjectId(projectId);
+        long approved = cases.countByProjectIdAndReviewStatus(projectId, ReviewStatus.APPROVED);
+        long totalRequirements = requirements.countByProjectId(projectId);
+        List<TestPlan> projectPlans = plans.findByProjectId(projectId);
+        long totalPlans = projectPlans.size();
+        long totalApiCases = apiCases.countByProjectId(projectId);
 
-        List<PlanRun> allRuns = runs.findAll(Sort.by(Sort.Direction.DESC, "startedAt"));
+        List<String> planIds = projectPlans.stream().map(TestPlan::getId).toList();
+        List<PlanRun> allRuns = planIds.isEmpty() ? List.of()
+                : runs.findByPlanIdInOrderByStartedAtDesc(planIds);
+        List<String> runIds = allRuns.stream().map(PlanRun::getId).toList();
         List<PlanRun> recent = allRuns.stream().limit(10).toList();
         long success = 0;
         long failed = 0;
@@ -70,7 +79,8 @@ public class DashboardController {
 
         Map<String, Integer> failures = new LinkedHashMap<>();
         Instant since = Instant.now().minus(30, ChronoUnit.DAYS);
-        List<PlanRunItem> recentItems = items.findAll(Sort.by(Sort.Direction.DESC, "updatedAt")).stream()
+        List<PlanRunItem> recentItems = runIds.isEmpty() ? List.of()
+                : items.findByRunIdInOrderByUpdatedAtDesc(runIds).stream()
                 .filter(item -> item.getUpdatedAt() != null && item.getUpdatedAt().isAfter(since))
                 .limit(1000)
                 .toList();

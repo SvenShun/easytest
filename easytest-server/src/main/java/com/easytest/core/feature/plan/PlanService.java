@@ -163,6 +163,10 @@ public class PlanService {
         for (String caseId : new LinkedHashSet<>(uiCaseIds)) {
             ClientCase clientCase = caseRepository.findById(caseId)
                     .orElseThrow(() -> ApiException.notFound("用例不存在: " + caseId));
+            if (clientCase.getProjectId() != null
+                    && !projectContext.currentProjectId().equals(clientCase.getProjectId())) {
+                throw ApiException.notFound("用例不存在: " + caseId);
+            }
             if (clientCase.getReviewStatus() != ReviewStatus.APPROVED) {
                 throw new ApiException(HttpStatus.CONFLICT, "CASE_NOT_APPROVED",
                         "用例未通过评审，无法挂载: " + clientCase.getTitle());
@@ -180,6 +184,10 @@ public class PlanService {
         for (String apiCaseId : new LinkedHashSet<>(apiCaseIds)) {
             ApiCase apiCase = apiCaseRepository.findById(apiCaseId)
                     .orElseThrow(() -> ApiException.notFound("接口用例不存在: " + apiCaseId));
+            if (apiCase.getProjectId() != null
+                    && !projectContext.currentProjectId().equals(apiCase.getProjectId())) {
+                throw ApiException.notFound("接口用例不存在: " + apiCaseId);
+            }
             if (!apiCase.isEnabled()) {
                 throw new ApiException(HttpStatus.CONFLICT, "CASE_DISABLED",
                         "接口用例已禁用，无法挂载: " + apiCase.getName());
@@ -197,6 +205,10 @@ public class PlanService {
         for (String scenarioId : new LinkedHashSet<>(scenarioIds)) {
             ApiScenario scenario = scenarioRepository.findById(scenarioId)
                     .orElseThrow(() -> ApiException.notFound("API 场景不存在: " + scenarioId));
+            if (scenario.getProjectId() != null
+                    && !projectContext.currentProjectId().equals(scenario.getProjectId())) {
+                throw ApiException.notFound("API 场景不存在: " + scenarioId);
+            }
             if (!scenario.isEnabled()) {
                 throw new ApiException(HttpStatus.CONFLICT, "CASE_DISABLED",
                         "API 场景已禁用，无法挂载: " + scenario.getName());

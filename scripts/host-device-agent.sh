@@ -5,12 +5,19 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-if ! command -v adb >/dev/null 2>&1; then
-  echo "adb 未安装。macOS: brew install android-platform-tools" >&2
-  exit 1
+ADB_BIN="${ADB_BIN:-$ROOT/tools/platform-tools/adb}"
+if [ ! -x "$ADB_BIN" ]; then
+  if command -v adb >/dev/null 2>&1; then
+    ADB_BIN="$(command -v adb)"
+  else
+    echo "adb 未找到。请安装 android-platform-tools 或放置 tools/platform-tools/adb" >&2
+    exit 1
+  fi
 fi
+echo "ADB: $ADB_BIN"
+"$ADB_BIN" start-server >/dev/null 2>&1 || true
 echo "ADB devices:"
-adb devices -l
+"$ADB_BIN" devices -l
 if [ ! -f device-agent/target/device-agent-1.0.0.jar ]; then
   echo "building device-agent..."
   ./scripts/mvn.sh -q -pl device-agent -DskipTests package
@@ -26,8 +33,8 @@ EASYTEST_AGENT_PUBLIC_BASE_URL="http://127.0.0.1:8092" \
 EASYTEST_UIEXEC_URL="http://127.0.0.1:8081" \
 EASYTEST_RUNTIME_URL="http://127.0.0.1:8095" \
 EASYTEST_AGENT_MODE="adb" \
-EASYTEST_AGENT_ADB="adb" \
-EASYTEST_AGENT_TOKEN="${EASYTEST_AGENT_TOKEN:-change-me-agent-token}" \
+EASYTEST_AGENT_TOKEN="${EASYTEST_AGENT_TOKEN:-$(grep -E '^EASYTEST_AGENT_TOKEN=' deploy/.env 2>/dev/null | tail -1 | cut -d= -f2-)}" \
+EASYTEST_AGENT_ADB="$ADB_BIN" \
 EASYTEST_AGENT_DATA_DIR="$ROOT/data/host-device-agent" \
 SERVER_PORT=8092 \
 nohup java -jar device-agent/target/device-agent-1.0.0.jar \

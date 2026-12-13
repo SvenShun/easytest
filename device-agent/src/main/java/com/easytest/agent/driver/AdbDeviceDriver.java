@@ -520,16 +520,21 @@ public class AdbDeviceDriver implements DeviceDriver {
             if (bounds == null) {
                 continue;
             }
-            if (!clickable && !editable) {
-                if (text != null && !text.isBlank() && texts.size() < 20) {
-                    texts.add(text);
-                }
+            boolean hasText = text != null && !text.isBlank();
+            boolean hasId = resourceId != null && !resourceId.isBlank();
+            if (!clickable && !editable && !hasText && !hasId) {
                 continue;
             }
-            String id = resourceId == null || resourceId.isBlank()
-                    ? "node-" + (generated++) : resourceId.substring(resourceId.lastIndexOf('/') + 1);
+            if (hasText && texts.size() < 200) {
+                texts.add(text);
+            }
+            String id = !hasId ? "node-" + (generated++) : resourceId.substring(resourceId.lastIndexOf('/') + 1);
             String type = editable ? "editable" : (className != null && className.contains("Button") ? "button" : "text");
-            elements.add(new UiElement(id, text, type, clickable, editable, bounds));
+            // Keep non-clickable text nodes: tapping their bounds still dispatches to the
+            // clickable ancestor row on Android, and assertions/selectors need the text.
+            if (elements.size() < 500) {
+                elements.add(new UiElement(id, text, type, clickable, editable, bounds));
+            }
         }
         String title = texts.isEmpty() ? pkg : texts.get(0);
         return new UiTree(width, height, new Screen(pkg, title, texts, elements));

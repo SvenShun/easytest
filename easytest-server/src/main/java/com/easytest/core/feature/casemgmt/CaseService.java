@@ -5,6 +5,7 @@ import com.easytest.common.security.CurrentUser;
 import com.easytest.common.util.Ids;
 import com.easytest.common.web.ApiException;
 import com.easytest.common.web.PageResponse;
+import com.easytest.core.feature.caselink.CaseAutomationLinkRepository;
 import com.easytest.core.feature.plan.ExecutorType;
 import com.easytest.core.feature.plan.PlanCaseRepository;
 import com.easytest.core.feature.script.ScriptProject;
@@ -40,18 +41,20 @@ public class CaseService {
     private final ScriptService scriptService;
     private final ScriptTicketService ticketService;
     private final AuditService auditService;
+    private final CaseAutomationLinkRepository automationLinks;
     private final ProjectContext projectContext;
 
     public CaseService(ClientCaseRepository caseRepository, CaseReviewRepository reviewRepository,
                        PlanCaseRepository planCaseRepository, ScriptService scriptService,
                        ScriptTicketService ticketService, AuditService auditService,
-                       ProjectContext projectContext) {
+                       CaseAutomationLinkRepository automationLinks, ProjectContext projectContext) {
         this.caseRepository = caseRepository;
         this.reviewRepository = reviewRepository;
         this.planCaseRepository = planCaseRepository;
         this.scriptService = scriptService;
         this.ticketService = ticketService;
         this.auditService = auditService;
+        this.automationLinks = automationLinks;
         this.projectContext = projectContext;
     }
 
@@ -238,6 +241,7 @@ public class CaseService {
                 hasScript ? CaseScriptView.of(script) : null, null, clientCase.getFailureAnalysis(),
                 clientCase.getFailureReportUrl(), capability(hasScript, clientCase.getExecutionMode()),
                 hasScript, clientCase.getExecutionMode(), steps, reviews,
+                automationLinks.findByClientCaseIdOrderByCreatedAtDesc(clientCase.getId()).size(),
                 clientCase.getCreatedBy(), clientCase.getCreatedAt(), clientCase.getUpdatedAt());
     }
 

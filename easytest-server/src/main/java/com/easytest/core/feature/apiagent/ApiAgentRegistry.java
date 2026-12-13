@@ -3,6 +3,7 @@ package com.easytest.core.feature.apiagent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,8 +58,22 @@ public class ApiAgentRegistry {
         entity.setStatus("UP");
         entity.setLastSeenAt(agent.lastSeenAt());
         entity.setUpdatedAt(Instant.now());
-        repository.save(entity);
-        return agent(entity);
+        try {
+            repository.save(entity);
+        } catch (DataIntegrityViolationException race) {
+            // Two instances may race on the first registration of a stable agent id.
+            ApiAgentEntity current = repository.findById(id).orElseThrow(() -> race);
+            current.setName(agent.name());
+            current.setBaseUrl(baseUrl);
+            current.setCapabilitiesJson(json(agent.capabilities()));
+            current.setSlots(agent.slots());
+            current.setActiveTasks(agent.activeTasks());
+            current.setStatus("UP");
+            current.setLastSeenAt(agent.lastSeenAt());
+            current.setUpdatedAt(Instant.now());
+            repository.save(current);
+        }
+        return agent(repository.findById(id).orElse(entity));
     }
 
     @Transactional
@@ -128,6 +143,16 @@ public class ApiAgentRegistry {
                 .info("API agents marked DOWN after heartbeat lease expiry: {}", changed);
     }
 
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600_000)
+    @Transactional
+    public void cleanupStaleAgents() {
+        if (repository == null) return;
+        long deleted = repository.deleteByStatusAndLastSeenAtBefore("DOWN",
+                Instant.now().minusSeconds(3600));
+        if (deleted > 0) org.slf4j.LoggerFactory.getLogger(ApiAgentRegistry.class)
+                .info("removed stale DOWN API agents older than 1h: {}", deleted);
+    }
+
     public synchronized boolean hasAgents() {
         return !all().isEmpty();
     }
@@ -137,7 +162,9 @@ public class ApiAgentRegistry {
             return local.values().stream().sorted(Comparator.comparing(Agent::agentId)).toList();
         }
         return repository.findAll().stream().map(this::agent)
-                .sorted(Comparator.comparing(Agent::agentId)).toList();
+                .sorted(Comparator.comparing((Agent a) -> "UP".equals(a.status()) ? 0 : 1)
+                        .thenComparing(Agent::lastSeenAt, Comparator.reverseOrder())
+                        .thenComparing(Agent::agentId)).toList();
     }
 
     /** Atomically reserves one slot on the least-loaded matching agent. */

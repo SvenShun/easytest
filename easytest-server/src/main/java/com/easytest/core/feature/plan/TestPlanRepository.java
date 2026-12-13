@@ -7,4 +7,6 @@ public interface TestPlanRepository extends JpaRepository<TestPlan, String>,
         JpaSpecificationExecutor<TestPlan> {
 
     boolean existsByEnvironmentId(String environmentId);
+    long countByProjectId(String projectId);
+    java.util.List<TestPlan> findByProjectId(String projectId);
 }

@@ -35,4 +35,76 @@ for name, (path, inputs) in scenarios.items():
         yaml += '      ' + key + ': ' + str(value) + '\n'
     status, created = call('POST', '/api/v1/api-scenarios', {'name': name, 'yaml': yaml, 'enabled': True}, token)
     print('scenario', name, status)
+
+def find(path, keyword):
+    status, data = call('GET', path + '?keyword=' + urllib.parse.quote(keyword) + '&page=1&size=100', token=token)
+    if status != 200: return None
+    return next((x for x in data.get('items', []) if x.get('name') == keyword), None)
+
+# API environment/cases/plan
+env = find('/api/v1/api-environments', 'IoT Docker Gateway')
+if env is None:
+    status, env = call('POST', '/api/v1/api-environments', {
+        'name': 'IoT Docker Gateway', 'baseUrl': 'http://iot-gateway:18080',
+        'headers': {}, 'variables': {}, 'auth': {'type': 'NONE'}, 'enabled': True}, token)
+    print('environment', status)
+api_cases = []
+for name, method, path, body, assertions in [
+    ('IoT 登录接口', 'POST', '/api/auth/login',
+     '{"username":"tester","password":"secret"}',
+     [{'type': 'STATUS_CODE', 'operator': 'EQ', 'expected': '200'},
+      {'type': 'JSON_PATH', 'path': '$.token', 'operator': 'CONTAINS', 'expected': 'token'}]),
+    ('IoT 设备绑定接口', 'POST', '/api/device/bind',
+     '{"homeId":"h-docker","deviceId":"dev-docker"}',
+     [{'type': 'STATUS_CODE', 'operator': 'EQ', 'expected': '200'},
+      {'type': 'JSON_PATH', 'path': '$.ok', 'operator': 'EQ', 'expected': 'true'}]),
+]:
+    item = find('/api/v1/api-cases', name)
+    if item is None:
+        status, item = call('POST', '/api/v1/api-cases', {
+            'name': name, 'method': method, 'path': path,
+            'headers': {'Content-Type': 'application/json'}, 'body': body,
+            'assertions': assertions, 'dataset': [], 'timeoutSec': 20, 'enabled': True}, token)
+        print('api case', name, status)
+    api_cases.append(item['id'])
+api_plan = find('/api/v1/plans', 'Demo API Smoke')
+if api_plan is None and env:
+    status, api_plan = call('POST', '/api/v1/plans', {
+        'name': 'Demo API Smoke', 'description': 'IoT gateway API smoke',
+        'environmentId': env['id']}, token)
+    if status == 200:
+        call('POST', '/api/v1/plans/' + api_plan['id'] + '/cases', {'apiCaseIds': api_cases}, token)
+    print('api plan', status)
+
+# UI requirement/case/plan
+requirement = find('/api/v1/requirements', 'IoT 智能家居验收')
+if requirement is None:
+    status, requirement = call('POST', '/api/v1/requirements', {
+        'title': 'IoT 智能家居验收', 'description': 'Docker demo 的接口与 Web UI 验收'}, token)
+    print('requirement', status)
+ui_case = find('/api/v1/cases', 'Docker Web 登录冒烟')
+if ui_case is None:
+    steps = [
+        {'seq': 1, 'stepType': 'LAUNCH', 'value': 'http://web-demo/', 'timeoutMs': 15000},
+        {'seq': 2, 'stepType': 'INPUT', 'selectorType': 'ID', 'selector': 'username', 'value': 'tester', 'timeoutMs': 10000},
+        {'seq': 3, 'stepType': 'CLICK', 'selectorType': 'TEXT', 'selector': '登录', 'timeoutMs': 10000},
+        {'seq': 4, 'stepType': 'ASSERT_TEXT', 'selectorType': 'TEXT', 'selector': '登录成功', 'assertValue': '登录成功', 'timeoutMs': 10000},
+    ]
+    status, ui_case = call('POST', '/api/v1/cases', {
+        'title': 'Docker Web 登录冒烟', 'given': '打开 Web Demo', 'when': '输入用户名并登录',
+        'then': '显示登录成功', 'requirementId': requirement['id'] if requirement else None,
+        'executionMode': 'STEPS', 'steps': steps, 'source': 'MANUAL'}, token)
+    print('web case', status)
+    if status == 200:
+        call('POST', '/api/v1/cases/' + ui_case['id'] + '/review', {'action': 'SUBMIT'}, token)
+        call('POST', '/api/v1/cases/' + ui_case['id'] + '/review', {'action': 'APPROVE'}, token)
+web_plan = find('/api/v1/plans', 'Demo Web Smoke')
+if web_plan is None and ui_case:
+    status, web_plan = call('POST', '/api/v1/plans', {
+        'name': 'Demo Web Smoke', 'description': 'Web UI 登录冒烟'}, token)
+    if status == 200:
+        call('POST', '/api/v1/plans/' + web_plan['id'] + '/cases', {'caseIds': [ui_case['id']]}, token)
+    print('web plan', status)
+print('seed complete: api plan=%s web plan=%s' % (
+    api_plan['id'] if api_plan else '-', web_plan['id'] if web_plan else '-'))
 PY

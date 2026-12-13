@@ -12,4 +12,7 @@ public interface ClientCaseRepository extends JpaRepository<ClientCase, String>,
     List<ClientCase> findByReviewStatusOrderByUpdatedAtDesc(ReviewStatus reviewStatus, Pageable pageable);
 
     long countByReviewStatus(ReviewStatus reviewStatus);
+    long countByProjectId(String projectId);
+    long countByProjectIdAndReviewStatus(String projectId, ReviewStatus reviewStatus);
+    java.util.List<ClientCase> findByProjectId(String projectId);
 }

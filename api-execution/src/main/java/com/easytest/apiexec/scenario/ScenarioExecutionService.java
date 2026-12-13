@@ -29,6 +29,7 @@ public class ScenarioExecutionService {
     private final ScenarioTaskRepository tasks;
     private final ScenarioYamlParser parser;
     private final ScenarioExecutor executor;
+    private final com.easytest.apiexec.report.SensitiveDataMasker masker;
     private final TaskQueue queue;
     private final CancellationStore cancellationStore;
     private final CoreCallbackClient callbackClient;
@@ -38,7 +39,8 @@ public class ScenarioExecutionService {
     public ScenarioExecutionService(ScenarioTaskRepository tasks, ScenarioYamlParser parser,
                                     ScenarioExecutor executor, TaskQueue queue,
                                     CancellationStore cancellationStore, CoreCallbackClient callbackClient,
-                                    ApiExecProperties properties, ObjectMapper objectMapper) {
+                                    ApiExecProperties properties, ObjectMapper objectMapper,
+                                    com.easytest.apiexec.report.SensitiveDataMasker masker) {
         this.tasks = tasks;
         this.parser = parser;
         this.executor = executor;
@@ -47,6 +49,7 @@ public class ScenarioExecutionService {
         this.callbackClient = callbackClient;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.masker = masker;
     }
 
     public ScenarioDtos.CreateScenarioResponse create(ScenarioDtos.CreateScenarioRequest request, String actor) {
@@ -144,15 +147,15 @@ public class ScenarioExecutionService {
         ScenarioTaskEntity task = require(taskId);
         return new ScenarioDtos.ScenarioTaskView(task.getId(), task.getScenarioId(), task.getRunId(),
                 task.getScenarioName(), task.getStatus().name(), task.getWorkerId(), task.getSummary(),
-                task.getFailureReason(), task.getDurationMs(), readJson(task.getStepsJson()),
-                readJson(task.getReportJson()), task.getCreatedBy(), task.getCreatedAt(),
+                task.getFailureReason(), task.getDurationMs(), masker.mask(readJson(task.getStepsJson())),
+                masker.mask(readJson(task.getReportJson())), task.getCreatedBy(), task.getCreatedAt(),
                 task.getStartedAt(), task.getFinishedAt());
     }
 
     public JsonNode report(String taskId) {
         ScenarioTaskEntity task = require(taskId);
         JsonNode node = readJson(task.getReportJson());
-        return node == null ? objectMapper.createObjectNode() : node;
+        return node == null ? objectMapper.createObjectNode() : masker.mask(node);
     }
 
     public ScenarioDtos.CancelScenarioResponse cancel(String taskId) {

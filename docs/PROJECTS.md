@@ -10,11 +10,12 @@ EasyTest 用项目（Project）作为部门级工作空间边界。数据按项�
 | UI 用例 | `client_case.project_id` | 列表、创建、详情、更新按项目 |
 | 接口用例 | `api_case.project_id` | 列表、创建、详情、更新按项目 |
 | API 场景 | `api_scenario.project_id` | 列表、创建、详情、更新、运行按项目 |
+| 需求 | `req_item.project_id` | 列表、创建、详情、更新、用例关联按项目 |
 | 测试计划 | `test_plan.project_id` | 列表、创建、详情、触发按项目 |
 | API 环境 | `api_environment.project_id` | 列表、创建、详情、更新、计划引用按项目 |
 | UI 知识库应用 | `kb_app.project_id` | 应用列表、创建、详情、页面/控件按应用项目 |
 | 定时任务 | `test_job.project_id` | 列表、创建、详情、计划/场景引用按项目 |
-| 计划报告 | 通过计划/运行所属项目 | 计划运行/报告跨项目读取 404 |
+| 计划报告 / 总览 | 通过计划/运行所属项目 | 总览统计、最近运行、失败分类按当前项目；跨项目读取 404 |
 | 设备池 | `ue_device.project_id` | ui-execution 按 `X-Project-Id` 过滤设备和队列 |
 | UI 任务 | `ue_task.project_id` | 任务创建/列表/详情按项目；计划触发时由 core 传入项目 |
 
@@ -65,6 +66,14 @@ DELETE /api/v1/projects/{id}/members/{memberId}
 - 顶部项目切换器读写 `localStorage.easytest.projectId`，切换后刷新页面
 - 所有 core API 自动追加 `X-Project-Id`
 - 「项目」页面支持创建项目和查看/添加成员
+
+## 验收自测
+
+```bash
+./scripts/acceptance-smoke.sh
+```
+
+自动校验：API 计划、API 报告、Web UI 计划；检测到 Android 设备时追加真机 App 计划。
 
 ## 尚未完成
 

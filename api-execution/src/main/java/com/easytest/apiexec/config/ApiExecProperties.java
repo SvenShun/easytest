@@ -14,8 +14,11 @@ public class ApiExecProperties {
     /** Base URL of easytest-server, used for internal (service-token) callbacks. */
     private String coreBaseUrl = "http://127.0.0.1:8080";
 
-    /** Public base URL of this service; failure report URLs are derived from it. */
+    /** Browser-facing base URL of this service; report links are derived from it. */
     private String publicBaseUrl = "http://127.0.0.1:8084";
+
+    /** Container/service-network base URL used for agent callbacks (may differ from public URL). */
+    private String agentBaseUrl = "http://127.0.0.1:8084";
 
     /**
      * Optional override for the service token used on core callbacks. When
@@ -61,6 +64,14 @@ public class ApiExecProperties {
 
     public String getPublicBaseUrl() {
         return publicBaseUrl;
+    }
+
+    public String getAgentBaseUrl() {
+        return agentBaseUrl;
+    }
+
+    public void setAgentBaseUrl(String agentBaseUrl) {
+        this.agentBaseUrl = agentBaseUrl;
     }
 
     public void setPublicBaseUrl(String publicBaseUrl) {

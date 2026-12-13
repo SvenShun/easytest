@@ -39,3 +39,8 @@ backups/
 
 # local Android platform-tools (downloaded for device verification)
 tools/
+
+# QA browser automation (local Playwright browser + scripts)
+.qa/
+examples/android-demo/easytest-demo.apk
+examples/android-demo/easytest-demo.apk.idsig

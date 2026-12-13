@@ -127,7 +127,7 @@ public class ScenarioExecutor {
                         results, variables, started);
             }
             String type = text(step.get("type"));
-            String name = text(step.get("name"));
+            String name = interpolateText(text(step.get("name")), variables);
             if (name == null || name.isBlank()) {
                 name = type + " #" + seq;
             }

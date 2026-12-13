@@ -80,6 +80,8 @@ export function routeTitle(route: RouteState): string {
       return '用例管理';
     case 'api-cases':
       return '接口用例';
+    case 'api-scenarios':
+      return 'API 场景';
     case 'environments':
       return '环境管理';
     case 'ui-elements':

@@ -8,5 +8,6 @@ public record CaseView(String id, String title, String given, String when, Strin
                        ReviewStatus reviewStatus, CaseSource source, String modelId, CaseScriptView script,
                        String scriptRef, String failureAnalysis, String failureReportUrl, CapabilityView capability,
                        boolean hasScript, ExecutionMode executionMode, List<CaseStepView> steps,
-                       List<CaseReviewView> reviews, String createdBy, Instant createdAt, Instant updatedAt) {
+                       List<CaseReviewView> reviews, int automationLinkCount,
+                       String createdBy, Instant createdAt, Instant updatedAt) {
 }

@@ -40,6 +40,7 @@ public class ApiScenarioService {
     private final ApiEnvironmentResolver environmentResolver;
     private final ScenarioExecutionClient executionClient;
     private final ObjectMapper objectMapper;
+    private final com.easytest.core.feature.support.SensitiveDataMasker masker;
     private final NotificationService notificationService;
     private final ScenarioGraphAnalyzer graphAnalyzer;
     private final EngineeringContractValidator contractValidator;
@@ -47,7 +48,7 @@ public class ApiScenarioService {
 
     public ApiScenarioService(ApiScenarioRepository scenarios, ApiScenarioRunRepository runs,
                               ApiEnvironmentRepository environments, ApiEnvironmentResolver environmentResolver,
-                              ScenarioExecutionClient executionClient, ObjectMapper objectMapper,
+                              ScenarioExecutionClient executionClient, ObjectMapper objectMapper, com.easytest.core.feature.support.SensitiveDataMasker masker,
                               NotificationService notificationService, ScenarioGraphAnalyzer graphAnalyzer,
                               EngineeringContractValidator contractValidator, ProjectContext projectContext) {
         this.scenarios = scenarios;
@@ -56,6 +57,7 @@ public class ApiScenarioService {
         this.environmentResolver = environmentResolver;
         this.executionClient = executionClient;
         this.objectMapper = objectMapper;
+        this.masker = masker;
         this.notificationService = notificationService;
         this.graphAnalyzer = graphAnalyzer;
         this.contractValidator = contractValidator;
@@ -354,9 +356,19 @@ public class ApiScenarioService {
     private RunView runView(ApiScenarioRun run) {
         return new RunView(run.getId(), run.getScenarioId(), run.getScenarioName(), run.getTaskId(),
                 run.getStatus(), run.getEnvironmentId(), run.getSummary(), run.getFailureReason(),
-                run.getDurationMs(), readJson(run.getStepsJson()), readJson(run.getReportJson()),
-                readMap(run.getVariablesJson()), run.getSourcePath(), run.getSourceCommit(),
+                run.getDurationMs(), masker.mask(readJson(run.getStepsJson())), masker.mask(readJson(run.getReportJson())),
+                maskedMap(run.getVariablesJson()), run.getSourcePath(), run.getSourceCommit(),
                 run.getCreatedBy(), run.getCreatedAt(), run.getFinishedAt());
+    }
+
+    private java.util.Map<String, Object> maskedMap(String json) {
+        JsonNode node = readJson(json);
+        if (node == null) return java.util.Map.of();
+        try {
+            return objectMapper.convertValue(masker.mask(node), new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, Object>>() { });
+        } catch (Exception e) {
+            return java.util.Map.of();
+        }
     }
 
     private Specification<ApiScenario> spec(String keyword) {

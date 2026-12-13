@@ -26,6 +26,8 @@ public interface ApiAgentRepository extends JpaRepository<ApiAgentEntity, String
             + "where a.status = 'UP' and a.lastSeenAt < :cutoff")
     int markStaleDown(@Param("cutoff") Instant cutoff, @Param("now") Instant now);
 
+    long deleteByStatusAndLastSeenAtBefore(String status, Instant cutoff);
+
     @Modifying
     @Query("update ApiAgentEntity a set a.status = :status, a.updatedAt = :now where a.agentId = :id")
     int updateStatus(@Param("id") String id, @Param("status") String status, @Param("now") Instant now);

@@ -15,4 +15,6 @@ public interface PlanRunRepository extends JpaRepository<PlanRun, String> {
     List<PlanRun> findByPlanId(String planId);
 
     boolean existsByPlanIdAndStatus(String planId, RunStatus status);
+
+    List<PlanRun> findByPlanIdInOrderByStartedAtDesc(java.util.Collection<String> planIds);
 }

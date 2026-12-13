@@ -14,6 +14,8 @@ public interface PlanRunItemRepository extends JpaRepository<PlanRunItem, String
 
     Optional<PlanRunItem> findByRunIdAndCaseId(String runId, String caseId);
 
+    List<PlanRunItem> findByRunIdInOrderByUpdatedAtDesc(java.util.Collection<String> runIds);
+
     Optional<PlanRunItem> findTopByCaseIdAndExecutorTypeInOrderByUpdatedAtDesc(String caseId,
                                                                                 Collection<ExecutorType> executorTypes);
 }

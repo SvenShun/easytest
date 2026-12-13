@@ -56,7 +56,7 @@ public class ApiAgentReporter {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("agentId", properties.getInstanceId());
             body.put("name", properties.getInstanceId());
-            body.put("baseUrl", properties.getPublicBaseUrl());
+            body.put("baseUrl", properties.getAgentBaseUrl());
             body.put("capabilities", properties.getAgentCapabilities() == null
                     ? List.of("HTTP") : properties.getAgentCapabilities());
             body.put("slots", Math.max(1, properties.getWorkers()));

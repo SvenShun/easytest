@@ -12,6 +12,7 @@ import com.easytest.core.feature.caselink.CaseAutomationLinkDtos.LinkRequest;
 import com.easytest.core.feature.caselink.CaseAutomationLinkDtos.LinkView;
 import com.easytest.core.feature.casemgmt.ClientCase;
 import com.easytest.core.feature.casemgmt.ClientCaseRepository;
+import com.easytest.core.feature.project.ProjectContext;
 import com.easytest.core.feature.casemgmt.ReviewStatus;
 import com.easytest.core.feature.plan.ExecutorType;
 import com.easytest.core.feature.plan.PlanRunItem;
@@ -37,16 +38,19 @@ public class CaseAutomationLinkService {
     private final ApiScenarioRepository scenarios;
     private final ApiScenarioRunRepository scenarioRuns;
     private final PlanRunItemRepository runItems;
+    private final ProjectContext projectContext;
 
     public CaseAutomationLinkService(CaseAutomationLinkRepository links, ClientCaseRepository cases,
                                      ApiCaseRepository apiCases, ApiScenarioRepository scenarios,
-                                     ApiScenarioRunRepository scenarioRuns, PlanRunItemRepository runItems) {
+                                     ApiScenarioRunRepository scenarioRuns, PlanRunItemRepository runItems,
+                                     ProjectContext projectContext) {
         this.links = links;
         this.cases = cases;
         this.apiCases = apiCases;
         this.scenarios = scenarios;
         this.scenarioRuns = scenarioRuns;
         this.runItems = runItems;
+        this.projectContext = projectContext;
     }
 
     public List<LinkView> list(String caseId) {
@@ -82,10 +86,14 @@ public class CaseAutomationLinkService {
     }
 
     private boolean targetExists(String type, String id) {
+        String projectId = projectContext.currentProjectId();
         return switch (type) {
-            case "API_CASE" -> apiCases.existsById(id);
-            case "API_SCENARIO" -> scenarios.existsById(id);
-            case "UI_CASE" -> cases.existsById(id);
+            case "API_CASE" -> apiCases.findById(id).filter(x -> x.getProjectId() == null
+                    || projectId.equals(x.getProjectId())).isPresent();
+            case "API_SCENARIO" -> scenarios.findById(id).filter(x -> x.getProjectId() == null
+                    || projectId.equals(x.getProjectId())).isPresent();
+            case "UI_CASE" -> cases.findById(id).filter(x -> x.getProjectId() == null
+                    || projectId.equals(x.getProjectId())).isPresent();
             default -> false;
         };
     }
@@ -133,7 +141,13 @@ public class CaseAutomationLinkService {
     }
 
     private ClientCase requireCase(String caseId) {
-        return cases.findById(caseId).orElseThrow(() -> ApiException.notFound("文本用例不存在: " + caseId));
+        ClientCase clientCase = cases.findById(caseId)
+                .orElseThrow(() -> ApiException.notFound("文本用例不存在: " + caseId));
+        String projectId = projectContext.currentProjectId();
+        if (clientCase.getProjectId() != null && !projectId.equals(clientCase.getProjectId())) {
+            throw ApiException.notFound("文本用例不存在: " + caseId);
+        }
+        return clientCase;
     }
 
     private String normalizeType(String raw) {

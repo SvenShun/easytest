@@ -6,6 +6,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEMO="$ROOT/examples/android-demo"
 ANDROID_JAR="${ANDROID_JAR:-$ROOT/tools/android/android.jar}"
 BUILD_TOOLS="${BUILD_TOOLS:-$ROOT/tools/android/build-tools}"
+if [ ! -f "$ANDROID_JAR" ]; then
+  if [ -f "$ROOT/tools/android-sdk/android-13/android.jar" ]; then
+    ANDROID_JAR="$ROOT/tools/android-sdk/android-13/android.jar"
+    BUILD_TOOLS="${BUILD_TOOLS:-$ROOT/tools/android-sdk/android-14}"
+  fi
+fi
 OUT="${1:-$DEMO/easytest-demo.apk}"
 for tool in aapt2 d8 zipalign apksigner; do
   [ -x "$BUILD_TOOLS/$tool" ] || { echo "missing $BUILD_TOOLS/$tool (set BUILD_TOOLS)" >&2; exit 1; }

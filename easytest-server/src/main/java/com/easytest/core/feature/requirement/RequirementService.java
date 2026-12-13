@@ -5,6 +5,7 @@ import com.easytest.common.security.CurrentUser;
 import com.easytest.common.util.Ids;
 import com.easytest.common.web.ApiException;
 import com.easytest.common.web.PageResponse;
+import com.easytest.core.feature.project.ProjectContext;
 import com.easytest.core.feature.support.PageSupport;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
@@ -22,15 +23,18 @@ import java.util.List;
 public class RequirementService {
 
     private final RequirementRepository repository;
+    private final ProjectContext projectContext;
 
-    public RequirementService(RequirementRepository repository) {
+    public RequirementService(RequirementRepository repository, ProjectContext projectContext) {
         this.repository = repository;
+        this.projectContext = projectContext;
     }
 
     public PageResponse<RequirementView> search(String keyword, Integer page, Integer size) {
         PageRequest pageRequest = PageRequest.of(PageSupport.pageIndex(page), PageSupport.pageSize(size),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Requirement> result = repository.findAll(keywordSpec(keyword), pageRequest);
+        Page<Requirement> result = repository.findAll(keywordSpec(keyword,
+                projectContext.currentProjectId()), pageRequest);
         return PageSupport.of(result, RequirementView::of);
     }
 
@@ -39,8 +43,13 @@ public class RequirementService {
     }
 
     public Requirement require(String id) {
-        return repository.findById(id)
+        Requirement requirement = repository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("需求不存在: " + id));
+        String projectId = projectContext.currentProjectId();
+        if (requirement.getProjectId() != null && !projectId.equals(requirement.getProjectId())) {
+            throw ApiException.notFound("需求不存在: " + id);
+        }
+        return requirement;
     }
 
     @Transactional
@@ -50,6 +59,7 @@ public class RequirementService {
         Instant now = Instant.now();
         Requirement requirement = new Requirement(Ids.newId("req"), request.title().trim(), request.description(),
                 principal.username(), now, now);
+        requirement.setProjectId(projectContext.currentProjectId());
         return RequirementView.of(repository.save(requirement));
     }
 
@@ -74,16 +84,17 @@ public class RequirementService {
         }
     }
 
-    private Specification<Requirement> keywordSpec(String keyword) {
+    private Specification<Requirement> keywordSpec(String keyword, String projectId) {
         return (root, query, cb) -> {
+            Predicate scoped = cb.equal(root.get("projectId"), projectId);
             if (keyword == null || keyword.isBlank()) {
-                return cb.conjunction();
+                return scoped;
             }
             String pattern = "%" + keyword.trim().toLowerCase() + "%";
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(cb.like(cb.lower(root.get("title")), pattern));
             predicates.add(cb.like(cb.lower(root.get("description")), pattern));
-            return cb.or(predicates.toArray(new Predicate[0]));
+            return cb.and(scoped, cb.or(predicates.toArray(new Predicate[0])));
         };
     }
 }

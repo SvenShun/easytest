@@ -79,6 +79,29 @@ const EMPTY_FORM: CaseFormState = {
   scriptId: '',
 };
 
+const UI_STEP_TYPES: Array<{ value: StepType; label: string }> = [
+  { value: 'LAUNCH', label: '启动应用/页面' },
+  { value: 'CLICK', label: '点击' },
+  { value: 'INPUT', label: '输入' },
+  { value: 'TAP', label: '坐标点击' },
+  { value: 'SWIPE', label: '滑动' },
+  { value: 'SCROLL', label: '滚动' },
+  { value: 'WAIT', label: '等待' },
+  { value: 'WAIT_FOR', label: '等待文本' },
+  { value: 'ASSERT_TEXT', label: '断言包含文本' },
+  { value: 'ASSERT_NOT_TEXT', label: '断言不包含文本' },
+  { value: 'ASSERT_EXISTS', label: '断言元素存在' },
+  { value: 'BACK', label: '返回' },
+  { value: 'HOME', label: '回到桌面' },
+  { value: 'SCREENSHOT', label: '截图' },
+];
+
+const SELECTOR_TYPES: Array<{ value: SelectorType; label: string }> = [
+  { value: 'TEXT', label: '文本 TEXT' },
+  { value: 'ID', label: 'ID' },
+  { value: 'COORD', label: '坐标 x,y' },
+];
+
 function availableExecutorsFor(item: CaseDetail): ExecutorType[] {
   if (item.capability?.availableExecutors?.length) return item.capability.availableExecutors;
   return item.script ? ['SCRIPT', 'AI_RUNTIME'] : ['AI_RUNTIME'];
@@ -402,6 +425,10 @@ export function CasesPage() {
     setStepRows((prev) => prev.map((step, i) => (i === index ? { ...step, ...patch } : step)));
   };
 
+  const removeStep = (index: number) => {
+    setStepRows((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const moveStep = (index: number, delta: number) => {
     setStepRows((prev) => {
       const next = [...prev];
@@ -443,7 +470,7 @@ export function CasesPage() {
     }
   };
 
-  const saveCase = async () => {
+  const saveCase = async (openSteps = false) => {
     if (!validateForm()) return;
     setFormSaving(true);
     setFormError('');
@@ -458,15 +485,17 @@ export function CasesPage() {
       steps: editing?.steps || [],
     };
     try {
+      let created: CaseDetail | null = null;
       if (editing) {
         await casesApi.update(editing.id, payload);
         toastSuccess('用例已更新');
       } else {
-        await casesApi.create({ ...payload, source: 'MANUAL' });
-        toastSuccess('用例已创建，请提交评审');
+        created = await casesApi.create({ ...payload, source: 'MANUAL' });
+        toastSuccess(openSteps ? '用例已创建，请配置执行步骤' : '用例已创建，请提交评审');
       }
       setFormOpen(false);
       await load();
+      if (openSteps && created) openStepEditor(created);
     } catch (err) {
       setFormError(safeErrorMessage(err));
     } finally {
@@ -707,6 +736,8 @@ export function CasesPage() {
                                 {SCRIPT_TYPE_LABEL[item.script.scriptType] || item.script.scriptType}
                               </div>
                             </div>
+                          ) : item.automationLinkCount ? (
+                            <Pill tone="blue">自动化关联 {item.automationLinkCount}</Pill>
                           ) : (
                             <span className="text-muted">无</span>
                           )}
@@ -802,6 +833,11 @@ export function CasesPage() {
             <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={formSaving}>
               取消
             </Button>
+            {!editing ? (
+              <Button variant="secondary" loading={formSaving} onClick={() => void saveCase(true)}>
+                创建并配置步骤
+              </Button>
+            ) : null}
             <Button variant="primary" loading={formSaving} onClick={() => void saveCase()}>
               {editing ? '保存修改' : '创建用例'}
             </Button>
@@ -917,6 +953,82 @@ export function CasesPage() {
       </Modal>
 
       {/* 用例详情 */}
+
+      <Modal
+        open={Boolean(stepDetail)}
+        title="编辑执行步骤"
+        description="步骤化执行按顺序确定性运行；AI Runtime 模式则由模型决策。保存后用例需要提交评审。"
+        size="lg"
+        onClose={() => { if (!stepSaving) setStepDetail(null); }}
+        closeOnOverlay={!stepSaving}
+        footer={<>
+          <Button variant="secondary" disabled={stepSaving} onClick={() => setStepDetail(null)}>取消</Button>
+          <Button variant="primary" loading={stepSaving} onClick={() => void saveSteps()}>保存步骤</Button>
+        </>}
+      >
+        <div className="form-stack">
+          {stepError ? <Callout tone="error" title="保存失败">{stepError}</Callout> : null}
+          <div className="form-grid-2">
+            <Field label="执行模式" htmlFor="case-step-mode" required>
+              <Select id="case-step-mode" value={stepMode}
+                onChange={(event) => setStepMode(event.target.value as ExecutionMode)}>
+                <option value="AI">AI Runtime（模型决策）</option>
+                <option value="STEPS">步骤化执行（确定性步骤）</option>
+              </Select>
+            </Field>
+            <Field label="步骤数量" htmlFor="case-step-count">
+              <Input id="case-step-count" readOnly value={`${stepRows.length} 条`} />
+            </Field>
+          </div>
+          {stepMode === 'AI' ? (
+            <Callout tone="info">AI Runtime 模式不需要步骤；切换到「步骤化执行」后添加 CLI/LAUNCH/ASSERT 等步骤。</Callout>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>#</th><th>类型</th><th>选择器</th><th>值</th><th>期望</th><th>超时(ms)</th><th>操作</th></tr></thead>
+                <tbody>
+                  {stepRows.map((step, index) => (
+                    <tr key={`${step.id || 'new'}-${index}`}>
+                      <td>{index + 1}</td>
+                      <td>
+                        <Select value={step.stepType}
+                          onChange={(event) => updateStep(index, { stepType: event.target.value as StepType })}>
+                          {UI_STEP_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        </Select>
+                      </td>
+                      <td>
+                        <Select value={step.selectorType || 'TEXT'}
+                          onChange={(event) => updateStep(index, { selectorType: event.target.value as SelectorType })}>
+                          {SELECTOR_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                        </Select>
+                      </td>
+                      <td><Input value={step.selector || ''} placeholder={step.stepType === 'LAUNCH' ? '包名/URL 填在值列' : '文本 / id / x,y'}
+                        onChange={(event) => updateStep(index, { selector: event.target.value })} /></td>
+                      <td><Input value={step.value || ''} placeholder={step.stepType === 'LAUNCH' ? 'com.android.settings' : '输入值/URL'}
+                        onChange={(event) => updateStep(index, { value: event.target.value })} /></td>
+                      <td><Input value={step.assertValue || ''} placeholder="断言期望值"
+                        onChange={(event) => updateStep(index, { assertValue: event.target.value })} /></td>
+                      <td><Input value={String(step.timeoutMs ?? 10000)} type="number"
+                        onChange={(event) => updateStep(index, { timeoutMs: Number(event.target.value) || 10000 })} /></td>
+                      <td>
+                        <div className="row-actions">
+                          <button type="button" className="icon-btn" disabled={index === 0} onClick={() => moveStep(index, -1)} title="上移">↑</button>
+                          <button type="button" className="icon-btn" disabled={index === stepRows.length - 1} onClick={() => moveStep(index, 1)} title="下移">↓</button>
+                          <button type="button" className="icon-btn" onClick={() => removeStep(index)} title="删除">×</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {stepMode === 'STEPS' ? (
+            <Button size="sm" variant="secondary" icon="plus" onClick={addStep}>添加步骤</Button>
+          ) : null}
+        </div>
+      </Modal>
+
       <Modal open={linkOpen} title="关联自动化用例" size="lg"
         onClose={() => { if (!linkSaving) setLinkOpen(false); }} closeOnOverlay={!linkSaving}
         footer={<><Button variant="secondary" onClick={() => setLinkOpen(false)} disabled={linkSaving}>取消</Button>
@@ -1075,7 +1187,17 @@ export function CasesPage() {
 
             <section>
               <h4 className="detail-section-title">执行能力</h4>
-              {!detail.script && automationLinks.length > 0 ? (
+              {detail.executionMode === 'STEPS' ? (
+                <div className="script-card">
+                  <span className="script-icon"><Icon name="terminal" size={18} /></span>
+                  <div className="script-main">
+                    <div className="script-name">步骤化执行</div>
+                    <div className="script-meta">共 {detail.steps?.length || 0} 条确定性步骤，按顺序在真机/浏览器执行。</div>
+                    <div className="script-meta">步骤可在上方「执行步骤」中继续编辑。</div>
+                  </div>
+                  <Pill tone="blue">步骤化执行</Pill>
+                </div>
+              ) : !detail.script && automationLinks.length > 0 ? (
                 <div className="script-card">
                   <span className="script-icon"><Icon name="link" size={18} /></span>
                   <div className="script-main">

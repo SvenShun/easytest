@@ -159,6 +159,7 @@ export interface CaseDetail {
   executionMode?: ExecutionMode;
   steps?: CaseStep[];
   reviews?: CaseReview[];
+  automationLinkCount?: number;
   createdBy?: string;
   createdAt?: string;
   updatedAt?: string;

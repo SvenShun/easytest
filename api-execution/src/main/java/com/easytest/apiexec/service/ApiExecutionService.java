@@ -76,6 +76,7 @@ public class ApiExecutionService {
     private final ObjectMapper objectMapper;
     private final TaskQueue taskQueue;
     private final CancellationStore cancellationStore;
+    private final com.easytest.apiexec.report.SensitiveDataMasker masker;
 
     /** Serializes local transitions; DB conditional updates guard cross-instance races. */
     private final Object transitionLock = new Object();
@@ -85,7 +86,8 @@ public class ApiExecutionService {
                                HttpExecutor httpExecutor, AssertionEvaluator assertionEvaluator,
                                TaskReportFactory reportFactory, CoreCallbackClient callbackClient,
                                ObjectMapper objectMapper, TaskQueue taskQueue,
-                               CancellationStore cancellationStore) {
+                               CancellationStore cancellationStore,
+                               com.easytest.apiexec.report.SensitiveDataMasker masker) {
         this.tasks = tasks;
         this.properties = properties;
         this.httpExecutor = httpExecutor;
@@ -95,6 +97,7 @@ public class ApiExecutionService {
         this.objectMapper = objectMapper;
         this.taskQueue = taskQueue;
         this.cancellationStore = cancellationStore;
+        this.masker = masker;
     }
 
     // ---------------------------------------------------------------- create
@@ -370,11 +373,16 @@ public class ApiExecutionService {
         ApiTaskEntity task = requireTask(taskId);
         RequestView request = new RequestView(task.getMethod(), task.getUrl(),
                 readStringMap(task.getHeadersJson()), readStringMap(task.getQueryJson()),
-                task.getBody(), task.getTimeoutSec());
+                masker.maskInline(task.getBody()), task.getTimeoutSec());
+        try {
+            request = objectMapper.treeToValue(masker.mask(objectMapper.valueToTree(request)), RequestView.class);
+        } catch (Exception e) {
+            log.debug("request masking skipped taskId={}: {}", taskId, e.getMessage());
+        }
         ResponseView response = task.getHttpStatus() == null && task.getResponseBody() == null
                 ? null
                 : new ResponseView(task.getHttpStatus(), readHeaders(task.getResponseHeaders()),
-                task.getResponseBody(), task.getDurationMs());
+                masker.maskInline(task.getResponseBody()), task.getDurationMs());
         return new TaskDetailView(task.getId(), task.getPlanId(), task.getPlanRunId(), task.getCaseId(),
                 task.getCaseName(), name(task.getStatus()), task.getWorkerId(), task.getFailureReason(),
                 task.getSummary(), request, response,
@@ -417,12 +425,12 @@ public class ApiExecutionService {
         ApiTaskEntity task = requireTask(taskId);
         if (task.getReportJson() != null && !task.getReportJson().isBlank()) {
             try {
-                return objectMapper.readTree(task.getReportJson());
+                return masker.mask(objectMapper.readTree(task.getReportJson()));
             } catch (Exception e) {
                 log.warn("解析任务报告失败 taskId={}: {}", taskId, e.getMessage());
             }
         }
-        return objectMapper.valueToTree(reportFactory.build(task));
+        return masker.mask(objectMapper.valueToTree(reportFactory.build(task)));
     }
 
     // ----------------------------------------------------------------- cancel

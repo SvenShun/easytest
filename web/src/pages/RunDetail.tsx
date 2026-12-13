@@ -22,6 +22,7 @@ import {
   truncate,
 } from '../utils';
 import { Icon } from '../components/icons';
+import { Modal } from '../components/Modal';
 import {
   Button,
   Callout,
@@ -123,6 +124,10 @@ export function RunDetailPage() {
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [fallbackUsed, setFallbackUsed] = useState(false);
+  const [apiReportTask, setApiReportTask] = useState<RunItem | null>(null);
+  const [apiReport, setApiReport] = useState<Record<string, unknown> | null>(null);
+  const [apiReportLoading, setApiReportLoading] = useState(false);
+  const [apiReportError, setApiReportError] = useState('');
 
   const load = useCallback(
     async (silent = false) => {
@@ -175,6 +180,23 @@ export function RunDetailPage() {
     : items.length
       ? buildFailureCategories(items)
       : [];
+
+  const openApiReport = async (item: RunItem) => {
+    if (!item.taskId) return;
+    setApiReportTask(item);
+    setApiReport(null);
+    setApiReportError('');
+    setApiReportLoading(true);
+    try {
+      setApiReport(item.executorType === 'SCENARIO'
+        ? await plansApi.scenarioReport(item.taskId)
+        : await plansApi.apiReport(item.taskId));
+    } catch (err) {
+      setApiReportError(safeErrorMessage(err));
+    } finally {
+      setApiReportLoading(false);
+    }
+  };
 
   const active = useMemo(() => {
     if (!run) return false;
@@ -472,7 +494,12 @@ return (
                         {item.deviceId ? <span className="mono">{item.deviceId}</span> : <span className="text-muted">—</span>}
                       </td>
                       <td>
-                        {item.failureReportUrl ? (
+                        {(item.executorType === 'API' || item.executorType === 'SCENARIO') && item.taskId ? (
+                          <button type="button" className="link-btn" onClick={() => void openApiReport(item)}>
+                            API 报告
+                            <Icon name="external" size={12} />
+                          </button>
+                        ) : item.failureReportUrl ? (
                           <a
                             className="link-btn"
                             href={item.failureReportUrl}
@@ -492,9 +519,12 @@ return (
                             size="sm"
                             variant="secondary"
                             icon="terminal"
-                            onClick={() => navigate(`/tasks/${item.taskId}`)}
+                            onClick={() => {
+                              if (item.executorType === 'API' || item.executorType === 'SCENARIO') void openApiReport(item);
+                              else navigate(`/tasks/${item.taskId}`);
+                            }}
                           >
-                            轨迹
+                            {item.executorType === 'API' || item.executorType === 'SCENARIO' ? '查看报告' : '轨迹'}
                           </Button>
                         ) : (
                           <span className="text-muted">未创建</span>
@@ -512,6 +542,22 @@ return (
           </div>
         </div>
       </Card>
+
+      <Modal open={!!apiReportTask} title={`API 执行报告 · ${apiReportTask?.caseTitle || ''}`}
+        size="lg" onClose={() => setApiReportTask(null)}
+        footer={<Button variant="secondary" onClick={() => setApiReportTask(null)}>关闭</Button>}>
+        {apiReportLoading ? <LoadingPanel text="正在加载接口执行报告…" /> : null}
+        {apiReportError ? <ErrorPanel message={apiReportError} onRetry={() => apiReportTask && void openApiReport(apiReportTask)} /> : null}
+        {apiReport ? (
+          <div className="form-stack">
+            <div className="field-hint">
+              请求：<span className="mono">{String((apiReport.request as any)?.method || '')} {String((apiReport.request as any)?.url || '')}</span>
+              {' · '}状态：{String(apiReport.status || '')}
+            </div>
+            <pre className="shell-output" style={{ maxHeight: 520, overflow: 'auto' }}>{JSON.stringify(apiReport, null, 2)}</pre>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

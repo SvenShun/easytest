@@ -22,6 +22,9 @@ public class Requirement {
     @Column(name = "description", length = 8000)
     private String description;
 
+    @Column(name = "project_id", length = 64)
+    private String projectId;
+
     @Column(name = "created_by", length = 64)
     private String createdBy;
 
@@ -47,6 +50,9 @@ public class Requirement {
     public String getId() {
         return id;
     }
+
+    public String getProjectId() { return projectId; }
+    public void setProjectId(String projectId) { this.projectId = projectId; }
 
     public String getTitle() {
         return title;

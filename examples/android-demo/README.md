@@ -13,7 +13,19 @@
 ANDROID_JAR=/path/to/android.jar BUILD_TOOLS=/path/to/build-tools ./scripts/build-demo-apk.sh
 ```
 
-APK 不提交到仓库（避免把旧包名二进制带入新命名）。先构建，再安装：
+当前工作区已下载 `tools/android-sdk`，可直接：
+
+```bash
+./scripts/build-demo-apk.sh
+```
+
+APK 是构建产物，不提交仓库。
+
+> Xiaomi/MIUI 通过 ADB 安装时若提示 `INSTALL_FAILED_USER_RESTRICTED`，
+> 需在开发者选项里开启「USB 安装 / 通过 USB 安装」，并在手机上确认。
+> 该限制属于 MIUI 安全策略，不是平台缺陷。
+
+安装：
 
 ```bash
 ./scripts/build-demo-apk.sh
