@@ -86,6 +86,7 @@ public class AgentRegistry {
                 + "/api/v1/ui-execution/agents/" + currentAgentId + "/heartbeat";
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("devices", deviceManager.descriptors());
+        body.put("publicBaseUrl", properties.getPublicBaseUrl());
         try {
             HttpJsonClient.Response response = http.postJson(url, body, tokenHeaders(), REQUEST_TIMEOUT);
             if (response.ok()) {
@@ -143,6 +144,7 @@ public class AgentRegistry {
         body.put("name", properties.getName());
         body.put("host", properties.getHost());
         body.put("baseUrl", properties.getBaseUrl());
+        body.put("publicBaseUrl", properties.getPublicBaseUrl());
         body.put("devices", deviceManager.descriptors());
         try {
             HttpJsonClient.Response response = http.postJson(url, body, tokenHeaders(), REQUEST_TIMEOUT);

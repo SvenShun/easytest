@@ -69,3 +69,11 @@ EASYTEST_AGENT_MODE=web EASYTEST_AGENT_WEB_URL=http://127.0.0.1:18090/ EASYTEST_
 
 Web STEP 支持 CLICK/INPUT/LAUNCH/ASSERT_TEXT/WAIT（HtmlUnit DOM）。
 后续可替换 Playwright/Selenium，不影响平台 STEP 契约与任务模型。
+
+## Docker 中的 Agent
+
+- `device-agent` 容器内部监听 8090，宿主机映射 8090
+- `web-agent` 容器内部也监听 8090，宿主机映射 8091
+- 容器之间使用 `http://device-agent:8090` / `http://web-agent:8090` 回调，不冲突
+- 页面展示的“访问地址”是宿主机地址；ui-execution 会服务端探测 `/agent/health`
+- Agent 心跳停止超过阈值后设备变为 OFFLINE，不再参与调度

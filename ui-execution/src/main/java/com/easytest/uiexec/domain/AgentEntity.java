@@ -25,6 +25,10 @@ public class AgentEntity {
     @Column(name = "base_url", length = 500)
     private String baseUrl;
 
+    /** Externally reachable URL for operators (Docker internal baseUrl is not browser-reachable). */
+    @Column(name = "public_base_url", length = 500)
+    private String publicBaseUrl;
+
     @Column(name = "last_heartbeat")
     private Instant lastHeartbeat;
 
@@ -71,6 +75,9 @@ public class AgentEntity {
     public String getBaseUrl() {
         return baseUrl;
     }
+
+    public String getPublicBaseUrl() { return publicBaseUrl; }
+    public void setPublicBaseUrl(String publicBaseUrl) { this.publicBaseUrl = publicBaseUrl; }
 
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;

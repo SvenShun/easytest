@@ -37,6 +37,7 @@ const EXECUTOR_OPTIONS = [
   { value: '', label: '全部执行器' },
   { value: 'SCRIPT', label: '传统脚本' },
   { value: 'AI_RUNTIME', label: 'AI Runtime' },
+  { value: 'STEP', label: '步骤化执行' },
 ];
 
 export function TasksPage() {

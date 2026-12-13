@@ -56,6 +56,11 @@ public class DeviceService {
 
     public synchronized AgentEntity register(String name, String host, String baseUrl,
                                              List<AgentDeviceRequest> deviceRequests) {
+        return register(name, host, baseUrl, deviceRequests, null);
+    }
+
+    public synchronized AgentEntity register(String name, String host, String baseUrl,
+                                             List<AgentDeviceRequest> deviceRequests, String publicBase) {
         if (name == null || name.isBlank()) {
             throw ApiException.badRequest("Agent 名称不能为空");
         }
@@ -64,6 +69,7 @@ public class DeviceService {
                 .orElseGet(() -> new AgentEntity(Ids.newId("agent"), name.trim(), host, baseUrl, now));
         agent.setHost(host);
         agent.setBaseUrl(baseUrl);
+        agent.setPublicBaseUrl(publicBase == null || publicBase.isBlank() ? baseUrl : publicBase);
         agent.setLastHeartbeat(now);
         AgentEntity saved = agents.save(agent);
         upsertDevices(saved, deviceRequests);
@@ -71,9 +77,15 @@ public class DeviceService {
     }
 
     public synchronized AgentEntity heartbeat(String agentId, List<AgentDeviceRequest> deviceRequests) {
+        return heartbeat(agentId, deviceRequests, null);
+    }
+
+    public synchronized AgentEntity heartbeat(String agentId, List<AgentDeviceRequest> deviceRequests,
+                                               String requestPublicBase) {
         AgentEntity agent = agents.findById(agentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "AGENT_NOT_FOUND", "Agent 不存在"));
         agent.setLastHeartbeat(Instant.now());
+        if (requestPublicBase != null && !requestPublicBase.isBlank()) agent.setPublicBaseUrl(requestPublicBase);
         AgentEntity saved = agents.save(agent);
         upsertDevices(saved, deviceRequests);
         return saved;
@@ -98,6 +110,15 @@ public class DeviceService {
             device.setOnline(request.online() == null || request.online());
             device.setLastSeenAt(now);
             devices.save(device);
+        }
+        java.util.Set<String> reported = requests.stream()
+                .filter(item -> item != null && item.serial() != null)
+                .map(item -> item.serial().trim()).collect(java.util.stream.Collectors.toSet());
+        for (DeviceEntity device : devices.findByAgentId(agent.getId())) {
+            if (!reported.contains(device.getSerial())) {
+                device.setOnline(false);
+                devices.save(device);
+            }
         }
     }
 
@@ -167,6 +188,27 @@ public class DeviceService {
         return devices.findAll().stream()
                 .filter(device -> projectId == null || projectId.equals(device.getProjectId()))
                 .toList();
+    }
+
+    public AgentHealth probeAgent(AgentEntity agent) {
+        if (agent == null || agent.getBaseUrl() == null || agent.getBaseUrl().isBlank()) {
+            return new AgentHealth(false, "未配置 baseUrl");
+        }
+        if (!isAgentOnline(agent)) return new AgentHealth(false, "心跳超时");
+        try {
+            var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
+                    agent.getBaseUrl().replaceAll("/+$", "") + "/agent/health"))
+                    .timeout(java.time.Duration.ofSeconds(2)).GET().build();
+            var response = java.net.http.HttpClient.newHttpClient().send(request,
+                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            return new AgentHealth(response.statusCode() == 200,
+                    response.statusCode() == 200 ? "健康" : "HTTP " + response.statusCode());
+        } catch (Exception e) {
+            return new AgentHealth(false, "不可达: " + e.getMessage());
+        }
+    }
+
+    public record AgentHealth(boolean ok, String message) {
     }
 
     public DeviceEntity requireDevice(String deviceId, String projectId) {
@@ -258,7 +300,7 @@ public class DeviceService {
         }
         if (device.getAgentId() != null) {
             AgentEntity owner = agents.findById(device.getAgentId()).orElse(null);
-            if (owner != null && !owner.isEnabled()) {
+            if (owner != null && (!owner.isEnabled() || !isAgentOnline(owner))) {
                 return DeviceStatus.OFFLINE;
             }
         }

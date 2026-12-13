@@ -80,6 +80,16 @@ curl -s http://127.0.0.1:8081/api/v1/ui-execution/devices
 ./scripts/stack-down.sh
 ```
 
+## Agent 地址
+
+页面展示两个地址：
+
+- 访问地址：`http://127.0.0.1:8090`（device）/ `http://127.0.0.1:8091`（web）
+- 内部回调：`http://device-agent:8090` / `http://web-agent:8090`
+
+两个 Agent 容器内部都监听 8090，但属于不同容器、不同网络命名空间，**不冲突**；宿主机分别映射 8090/8091。
+健康探测由 ui-execution 服务端执行 `/agent/health`，不依赖浏览器直连。
+
 ## 多机
 
 中心机运行完整栈；工作机使用：

@@ -88,7 +88,8 @@ function defaultExecutorFor(item: CaseDetail): ExecutorType {
   return item.capability?.defaultExecutor || (item.script ? 'SCRIPT' : 'AI_RUNTIME');
 }
 
-function capabilityText(item: CaseDetail): string {
+function capabilityText(item: CaseDetail, hasAutomationLinks = false): string {
+  if (hasAutomationLinks) return '通过关联的接口/场景/UI 自动化用例执行（文本用例本身不直接执行）';
   if (item.executionMode === 'STEPS') return '按用例步骤确定性执行（真机/模拟器）';
   const available = availableExecutorsFor(item);
   if (available.includes('SCRIPT') && available.includes('AI_RUNTIME')) {
@@ -177,6 +178,7 @@ export function CasesPage() {
   const [linkLoading, setLinkLoading] = useState(false);
   const [linkSaving, setLinkSaving] = useState(false);
   const [linkError, setLinkError] = useState('');
+  const [linkCaseId, setLinkCaseId] = useState('');
 
   const [rejectTarget, setRejectTarget] = useState<CaseDetail | null>(null);
   const [rejectLoading, setRejectLoading] = useState(false);
@@ -306,8 +308,10 @@ export function CasesPage() {
     }
   };
 
-  const openLink = () => {
-    if (!detail) return;
+  const openLink = (caseId?: string) => {
+    const targetCaseId = caseId || detail?.id;
+    if (!targetCaseId) return;
+    setLinkCaseId(targetCaseId);
     setLinkOpen(true);
     setLinkType('API_CASE');
     setLinkTarget('');
@@ -316,15 +320,16 @@ export function CasesPage() {
   };
 
   const addLink = async () => {
-    if (!detail || !linkTarget) {
+    const caseId = linkCaseId || detail?.id;
+    if (!caseId || !linkTarget) {
       setLinkError('请选择要关联的自动化用例');
       return;
     }
     setLinkSaving(true);
     setLinkError('');
     try {
-      await casesApi.addAutomationLink(detail.id, { targetType: linkType, targetId: linkTarget });
-      setAutomationLinks(await casesApi.automationLinks(detail.id));
+      await casesApi.addAutomationLink(caseId, { targetType: linkType, targetId: linkTarget });
+      if (!detail || detail.id === caseId) setAutomationLinks(await casesApi.automationLinks(caseId));
       toastSuccess('自动化用例已关联');
       setLinkOpen(false);
     } catch (err) {
@@ -335,9 +340,10 @@ export function CasesPage() {
   };
 
   const removeLink = async (link: AutomationLink) => {
-    if (!detail) return;
+    const caseId = linkCaseId || detail?.id;
+    if (!caseId) return;
     try {
-      await casesApi.removeAutomationLink(detail.id, link.id);
+      await casesApi.removeAutomationLink(caseId, link.id);
       setAutomationLinks((prev) => prev.filter((item) => item.id !== link.id));
       toastSuccess('关联已移除');
     } catch (err) {
@@ -838,7 +844,7 @@ export function CasesPage() {
               htmlFor="case-script"
               hint={
                 scripts.length === 0 && metaReady
-                  ? '暂无可选脚本；不关联脚本时仅支持 AI Runtime'
+                  ? '暂无可选脚本；不关联脚本时可关联接口/场景/UI 自动化用例'
                   : '可留空，不关联脚本时只能使用 AI Runtime'
               }
             >
@@ -857,6 +863,13 @@ export function CasesPage() {
               </Select>
             </Field>
           </div>
+          {editing ? (
+            <div className="capability-row">
+              <span className="capability-label">自动化关联</span>
+              <Button size="sm" variant="secondary" icon="plus" onClick={() => openLink(editing.id)}>关联接口/场景/UI 用例</Button>
+              <span className="capability-text">文本用例通过关联的自动化资产执行；与脚本关联可同时存在。</span>
+            </div>
+          ) : null}
 
           <div className="bdd-form-grid">
             <Field label="Given 前置条件" htmlFor="case-given" required error={formErrors.given}>
@@ -1062,7 +1075,19 @@ export function CasesPage() {
 
             <section>
               <h4 className="detail-section-title">执行能力</h4>
-              {detail.script ? (
+              {!detail.script && automationLinks.length > 0 ? (
+                <div className="script-card">
+                  <span className="script-icon"><Icon name="link" size={18} /></span>
+                  <div className="script-main">
+                    <div className="script-name">已关联自动化用例</div>
+                    <div className="script-meta">
+                      已关联 {automationLinks.length} 个：{automationLinks.map((link) => link.targetName).join('、')}
+                    </div>
+                    <div className="script-meta">该文本用例通过关联的接口/场景/UI 自动化资产执行，不依赖脚本工程。</div>
+                  </div>
+                  <Pill tone="blue">自动化关联</Pill>
+                </div>
+              ) : detail.script ? (
                 <div className="script-card">
                   <span className="script-icon">
                     <Icon name="code" size={18} />
@@ -1090,8 +1115,8 @@ export function CasesPage() {
                     <Icon name="ai" size={18} />
                   </span>
                   <div className="script-main">
-                    <div className="script-name">未关联脚本工程</div>
-                    <div className="script-meta">该用例只能由 AI Runtime 执行，执行时按视觉模型决策</div>
+                    <div className="script-name">未关联脚本工程或自动化用例</div>
+                    <div className="script-meta">该用例只能由 AI Runtime 执行，或先在「自动化关联」中关联接口/场景/UI 用例</div>
                   </div>
                   <Pill tone="purple">仅 AI Runtime</Pill>
                 </div>
@@ -1103,7 +1128,7 @@ export function CasesPage() {
                     <StatusPill key={executor} meta={metaOf(EXECUTOR_META, executor)} dot={false} />
                   ))}
                 </div>
-                <span className="capability-text">{capabilityText(detail)}</span>
+                <span className="capability-text">{capabilityText(detail, automationLinks.length > 0)}</span>
               </div>
               <div className="capability-row">
                 <span className="capability-label">默认执行器</span>
@@ -1118,7 +1143,7 @@ export function CasesPage() {
               <h4 className="detail-section-title">自动化用例关联</h4>
               <div className="capability-row">
                 <span className="capability-label">关联</span>
-                <Button size="sm" variant="secondary" icon="plus" onClick={openLink}>关联接口/场景/UI 用例</Button>
+                <Button size="sm" variant="secondary" icon="plus" onClick={() => openLink()}>关联接口/场景/UI 用例</Button>
                 <span className="capability-text">轻量标记，不做断言级映射；显示最近执行状态。</span>
               </div>
               {automationLinks.length ? (

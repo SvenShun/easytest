@@ -62,14 +62,15 @@ export function AgentsPage() {
         <CardHead title="UI Agent" description="设备节点通过 ui-execution 注册，设备池按设备 FIFO 调度" icon="devices" />
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>Agent</th><th>主机</th><th>状态</th><th>设备数</th><th>最近心跳</th></tr></thead>
+            <thead><tr><th>Agent</th><th>访问地址</th><th>健康探测</th><th>状态</th><th>设备数</th><th>最近心跳</th></tr></thead>
             <tbody>
-              {loading ? <SkeletonRows rows={3} cols={5} /> : uiAgents.length === 0 ? (
-                <tr><td colSpan={5}><EmptyState compact icon="devices" title="暂无 UI Agent" description="启动 device-agent 并配置 ui-execution 地址" /></td></tr>
+              {loading ? <SkeletonRows rows={3} cols={6} /> : uiAgents.length === 0 ? (
+                <tr><td colSpan={6}><EmptyState compact icon="devices" title="暂无 UI Agent" description="启动 device-agent 并配置 ui-execution 地址" /></td></tr>
               ) : uiAgents.map((agent) => (
                 <tr key={agent.agentId}>
                   <td>{agent.name}<div className="cell-sub mono">{agent.agentId}</div></td>
-                  <td>{agent.host || '—'}</td>
+                  <td className="mono">{agent.publicBaseUrl || agent.baseUrl || agent.host || '—'}<div className="cell-sub">内部：{agent.baseUrl || '—'}</div></td>
+                  <td>{agent.healthOk === true ? <Pill tone="green">可访问</Pill> : <Pill tone="red">{agent.healthMessage || '不可达'}</Pill>}</td>
                   <td><Pill tone={agent.status === 'ONLINE' ? 'green' : 'gray'}>{agent.status || '—'}</Pill></td>
                   <td>{agent.devices?.length ?? 0}</td>
                   <td>{formatDateTime(agent.lastHeartbeat)}</td>

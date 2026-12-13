@@ -19,6 +19,8 @@ public class AgentProperties {
     private String host = "127.0.0.1";
     /** Public base URL of this agent (passed to ai-runtime as the device base URL). */
     private String baseUrl = "http://127.0.0.1:8090";
+    /** Browser-accessible URL shown in the platform; defaults to baseUrl. */
+    private String publicBaseUrl = "";
     /** ui-execution base URL. */
     private String uiExecutionUrl = "http://127.0.0.1:8081";
     /** Shared agent token for {@code X-Agent-Token}. */
@@ -103,6 +105,14 @@ public class AgentProperties {
 
     public String getBaseUrl() {
         return baseUrl;
+    }
+
+    public String getPublicBaseUrl() {
+        return publicBaseUrl == null || publicBaseUrl.isBlank() ? baseUrl : publicBaseUrl;
+    }
+
+    public void setPublicBaseUrl(String publicBaseUrl) {
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     public void setBaseUrl(String baseUrl) {

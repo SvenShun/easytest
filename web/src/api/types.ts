@@ -561,6 +561,9 @@ export interface Agent {
   name: string;
   host?: string;
   baseUrl?: string;
+  publicBaseUrl?: string | null;
+  healthOk?: boolean | null;
+  healthMessage?: string | null;
   status?: string;
   enabled?: boolean;
   lastHeartbeat?: string;

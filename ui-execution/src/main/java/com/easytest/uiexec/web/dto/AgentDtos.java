@@ -13,7 +13,11 @@ public final class AgentDtos {
                                      Boolean online) {
     }
 
-    public record AgentRegisterRequest(String name, String host, String baseUrl, List<AgentDeviceRequest> devices) {
+    public record AgentRegisterRequest(String name, String host, String baseUrl, List<AgentDeviceRequest> devices,
+                                       String publicBaseUrl) {
+        public AgentRegisterRequest(String name, String host, String baseUrl, List<AgentDeviceRequest> devices) {
+            this(name, host, baseUrl, devices, null);
+        }
     }
 
     public record DeviceBrief(String deviceId, String serial) {
@@ -28,8 +32,9 @@ public final class AgentDtos {
     public record HeartbeatResponse(String agentId, String status, List<DeviceHeartbeatView> devices) {
     }
 
-    public record AgentView(String agentId, String name, String host, String baseUrl, String status,
-                            boolean enabled, Instant lastHeartbeat, List<DeviceDtos.DeviceView> devices) {
+    public record AgentView(String agentId, String name, String host, String baseUrl, String publicBaseUrl,
+                            String status, boolean enabled, boolean healthOk, String healthMessage,
+                            Instant lastHeartbeat, List<DeviceDtos.DeviceView> devices) {
     }
 
     public record AgentUpdateRequest(String name, Boolean enabled) {

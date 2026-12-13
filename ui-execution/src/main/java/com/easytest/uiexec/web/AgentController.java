@@ -44,7 +44,7 @@ public class AgentController {
                                           HttpServletRequest httpRequest) {
         agentTokenGuard.require(httpRequest);
         AgentEntity agent = deviceService.register(request.name(), request.host(), request.baseUrl(),
-                request.devices());
+                request.devices(), request.publicBaseUrl());
         List<DeviceBrief> devices = deviceService.devicesOf(agent.getId()).stream()
                 .map(device -> new DeviceBrief(device.getId(), device.getSerial()))
                 .toList();
@@ -56,7 +56,8 @@ public class AgentController {
                                        @RequestBody(required = false) AgentRegisterRequest request,
                                        HttpServletRequest httpRequest) {
         agentTokenGuard.require(httpRequest);
-        AgentEntity agent = deviceService.heartbeat(agentId, request == null ? null : request.devices());
+        AgentEntity agent = deviceService.heartbeat(agentId, request == null ? null : request.devices(),
+                request == null ? null : request.publicBaseUrl());
         List<DeviceHeartbeatView> devices = deviceService.devicesOf(agent.getId()).stream()
                 .map(device -> new DeviceHeartbeatView(device.getId(), device.getSerial(),
                         deviceService.statusOf(device) != DeviceStatus.OFFLINE))
@@ -82,8 +83,10 @@ public class AgentController {
     }
 
     private AgentView view(AgentEntity agent) {
+        var health = deviceService.probeAgent(agent);
         return new AgentView(agent.getId(), agent.getName(), agent.getHost(), agent.getBaseUrl(),
-                deviceService.agentStatus(agent), agent.isEnabled(), agent.getLastHeartbeat(),
+                agent.getPublicBaseUrl(), deviceService.agentStatus(agent), agent.isEnabled(),
+                health.ok(), health.message(), agent.getLastHeartbeat(),
                 deviceService.devicesOf(agent.getId()).stream().map(deviceService::toView).toList());
     }
 }
