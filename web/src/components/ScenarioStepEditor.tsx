@@ -48,6 +48,83 @@ export function JsonField({ label, value, onChange }: { label: string; value: un
   );
 }
 
+function KeyValueEditor({ label, value, onChange, addLabel = '添加一行' }: {
+  label: string; value: unknown; onChange: (next: Record<string, unknown> | undefined) => void; addLabel?: string;
+}) {
+  const object = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const entries = Object.entries(object);
+  const commit = (next: Array<[string, unknown]>) => {
+    if (next.length === 0) { onChange(undefined); return; }
+    onChange(Object.fromEntries(next));
+  };
+  return (
+    <div className="field">
+      <label className="field-label">{label}</label>
+      <div className="kv-editor">
+        {entries.length === 0 ? <div className="field-hint">未配置</div> : null}
+        {entries.map(([key, val], index) => (
+          <div className="kv-row" key={`${key}-${index}`}>
+            <Input value={key} placeholder="名称"
+              onChange={(event) => {
+                const next = entries.map((item) => [...item] as [string, unknown]);
+                next[index][0] = event.target.value;
+                commit(next);
+              }} />
+            <Input value={typeof val === 'string' ? val : JSON.stringify(val)} placeholder="值，支持 ${变量}"
+              onChange={(event) => {
+                const next = entries.map((item) => [...item] as [string, unknown]);
+                const raw = event.target.value;
+                next[index][1] = raw;
+                commit(next);
+              }} />
+            <button type="button" className="icon-btn" title="删除" onClick={() => commit(entries.filter((_, i) => i !== index))}>×</button>
+          </div>
+        ))}
+        <Button size="sm" variant="ghost" onClick={() => commit([...entries, ['', '']])}>+ {addLabel}</Button>
+      </div>
+    </div>
+  );
+}
+
+const ASSERTION_TYPES = ['STATUS_CODE', 'JSON_PATH', 'BODY_CONTAINS', 'HEADER_CONTAINS', 'RESPONSE_TIME_MS', 'XML_PATH', 'JSON_SCHEMA', 'SQL_ROW_COUNT', 'SQL_VALUE', 'VARIABLE'];
+const ASSERTION_OPERATORS = ['EQ', 'NE', 'GT', 'GE', 'LT', 'LE', 'CONTAINS', 'NOT_CONTAINS', 'VALID', 'INVALID'];
+
+function AssertionEditor({ label = '断言 assertions', value, onChange }: {
+  label?: string; value: unknown; onChange: (next: Array<Record<string, unknown>> | undefined) => void;
+}) {
+  const rows = Array.isArray(value) ? value.filter((item) => item && typeof item === 'object') as Array<Record<string, unknown>> : [];
+  const commit = (next: Array<Record<string, unknown>>) => onChange(next.length ? next : undefined);
+  const patch = (index: number, key: string, nextValue: unknown) => {
+    const next = rows.map((row) => ({ ...row }));
+    next[index][key] = nextValue;
+    commit(next);
+  };
+  return (
+    <div className="field">
+      <label className="field-label">{label}</label>
+      <div className="assertion-editor">
+        {rows.length === 0 ? <div className="field-hint">未配置断言；建议至少添加 STATUS_CODE 断言</div> : null}
+        {rows.map((row, index) => (
+          <div className="assertion-row" key={index}>
+            <Select value={String(row.type || 'STATUS_CODE')} onChange={(event) => patch(index, 'type', event.target.value)}>
+              {ASSERTION_TYPES.map((item) => <option key={item} value={item}>{item}</option>)}
+            </Select>
+            <Input value={String(row.path || '')} placeholder="JSONPath / header / 变量名（按类型）"
+              onChange={(event) => patch(index, 'path', event.target.value)} />
+            <Select value={String(row.operator || 'EQ')} onChange={(event) => patch(index, 'operator', event.target.value)}>
+              {ASSERTION_OPERATORS.map((item) => <option key={item} value={item}>{item}</option>)}
+            </Select>
+            <Input value={String(row.expected ?? '')} placeholder="期望值"
+              onChange={(event) => patch(index, 'expected', event.target.value)} />
+            <button type="button" className="icon-btn" title="删除断言" onClick={() => commit(rows.filter((_, i) => i !== index))}>×</button>
+          </div>
+        ))}
+        <Button size="sm" variant="ghost" onClick={() => commit([...rows, { type: 'STATUS_CODE', operator: 'EQ', expected: '200' }])}>+ 添加断言</Button>
+      </div>
+    </div>
+  );
+}
+
 function SchemaInputs({ schema, values, onChange }: {
   schema: string; values: unknown; onChange: (next: Record<string, unknown>) => void;
 }) {
@@ -117,15 +194,15 @@ function StepFields({ step, update, engineeringMethods = [] }: { step: ScenarioS
             <Field label="路径 / URL"><Input value={step.path || step.url || ''} onChange={(e) => update({ path: e.target.value, url: undefined })} /></Field>
           </div>
           <div className="form-grid-2">
-            <JsonField label="Headers" value={step.headers} onChange={(headers) => update({ headers })} />
-            <JsonField label="Query" value={step.query} onChange={(query) => update({ query })} />
+            <KeyValueEditor label="Headers" value={step.headers} onChange={(headers) => update({ headers })} />
+            <KeyValueEditor label="Query" value={step.query} onChange={(query) => update({ query })} />
           </div>
-          <JsonField label="Body" value={step.body} onChange={(body) => update({ body })} />
+          <JsonField label="请求体 Body（JSON 或字符串）" value={step.body} onChange={(body) => update({ body })} />
           <div className="form-grid-2">
-            <JsonField label="提取变量 extract" value={step.extract} onChange={(extract) => update({ extract })} />
+            <KeyValueEditor label="提取变量 extract" value={step.extract} onChange={(extract) => update({ extract })} />
             <Field label="超时（秒）"><Input type="number" value={step.timeoutSec || ''} onChange={(e) => update({ timeoutSec: e.target.value ? Number(e.target.value) : undefined })} /></Field>
           </div>
-          <JsonField label="断言 assertions" value={step.assertions} onChange={(assertions) => update({ assertions })} />
+          <AssertionEditor value={step.assertions} onChange={(assertions) => update({ assertions })} />
         </div>
       );
     case 'sql':
@@ -139,9 +216,10 @@ function StepFields({ step, update, engineeringMethods = [] }: { step: ScenarioS
           </div>
           <Field label="SQL"><Textarea rows={5} value={step.query || ''} onChange={(e) => update({ query: e.target.value })} /></Field>
           <div className="form-grid-2">
-            <JsonField label="提取变量 extract" value={step.extract} onChange={(extract) => update({ extract })} />
-            <JsonField label="断言 assertions" value={step.assertions} onChange={(assertions) => update({ assertions })} />
+            <KeyValueEditor label="提取变量 extract" value={step.extract} onChange={(extract) => update({ extract })} />
+            <div />
           </div>
+          <AssertionEditor value={step.assertions} onChange={(assertions) => update({ assertions })} />
         </div>
       );
     case 'groovy':
@@ -149,7 +227,7 @@ function StepFields({ step, update, engineeringMethods = [] }: { step: ScenarioS
     case 'set':
       return <JsonField label="变量 variables" value={step.variables} onChange={(variables) => update({ variables })} />;
     case 'assert':
-      return <JsonField label="断言 assertions" value={step.assertions} onChange={(assertions) => update({ assertions })} />;
+      return <AssertionEditor value={step.assertions} onChange={(assertions) => update({ assertions })} />;
     case 'wait':
       return <Field label="等待毫秒"><Input type="number" value={step.ms ?? 500} onChange={(e) => update({ ms: Number(e.target.value) })} /></Field>;
     case 'message':
@@ -170,7 +248,7 @@ function StepFields({ step, update, engineeringMethods = [] }: { step: ScenarioS
             <Field label="消费组 groupId"><Input value={step.groupId || ''} onChange={(e) => update({ groupId: e.target.value || undefined })} /></Field>
             <Field label="超时 ms"><Input type="number" value={step.timeoutMs || 10000} onChange={(e) => update({ timeoutMs: Number(e.target.value) })} /></Field>
           </div>
-          <JsonField label="提取变量 extract" value={step.extract} onChange={(extract) => update({ extract })} />
+          <KeyValueEditor label="提取变量 extract" value={step.extract} onChange={(extract) => update({ extract })} />
         </div>
       );
     case 'component':
@@ -234,12 +312,21 @@ function StepFields({ step, update, engineeringMethods = [] }: { step: ScenarioS
   }
 }
 
-function StepCard({ step, index, total, depth, onChange, onRemove, onMove, engineeringMethods }: {
+function StepCard({ step, index, total, depth, onChange, onRemove, onMove, onDuplicate, engineeringMethods }: {
   step: ScenarioStep; index: number; total: number; depth: number;
   onChange: (next: ScenarioStep) => void; onRemove: () => void; onMove: (offset: number) => void;
+  onDuplicate: () => void;
   engineeringMethods?: Array<{ methodPath: string; name: string; description?: string | null; layer?: string; protocols?: string[]; inputSchema?: string | null; outputSchema?: string | null }>;
 }) {
   const type = String(step.type || 'http').toLowerCase();
+  const [collapsed, setCollapsed] = useState(false);
+  const summary = type === 'http' ? `${String(step.method || 'GET')} ${String(step.path || step.url || '')}`
+    : type === 'sql' ? String(step.query || '').replace(/\s+/g, ' ').slice(0, 80)
+    : type === 'component' ? String(step.methodPath || '')
+    : type === 'message' || type === 'kafka' ? `${String(step.operation || 'produce')} ${String(step.topic || '')}`
+    : type === 'wait' ? `${String(step.ms || 500)}ms`
+    : type === 'loop' ? `dataset=${String(step.dataset || step.times || step.items || '')}`
+    : type === 'if' || type === 'while' ? String(step.condition || '') : '';
   const update = (patch: ScenarioStep) => {
     const next: ScenarioStep = { ...step, ...patch };
     Object.keys(next).forEach((key) => { if (next[key] === undefined) delete next[key]; });
@@ -258,13 +345,16 @@ function StepCard({ step, index, total, depth, onChange, onRemove, onMove, engin
         </Select>
         <Input value={step.name || ''} placeholder="步骤名称" onChange={(event) => update({ name: event.target.value })} />
         <div className="row-actions">
+          <Button size="sm" variant="ghost" onClick={() => setCollapsed((value) => !value)}>{collapsed ? '展开' : '收起'}</Button>
           <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => onMove(-1)}>上移</Button>
           <Button size="sm" variant="ghost" disabled={index === total - 1} onClick={() => onMove(1)}>下移</Button>
+          <Button size="sm" variant="ghost" onClick={onDuplicate}>复制</Button>
           <Button size="sm" variant="ghost" onClick={onRemove}>删除</Button>
         </div>
       </div>
-      <StepFields step={step} update={update} engineeringMethods={engineeringMethods} />
-      {childKey.map((key) => rows(step[key]).length || type === 'if' || type === 'loop' || type === 'once' || type === 'while' ? (
+      {summary ? <div className="structured-step-summary">{summary}</div> : null}
+      {collapsed ? null : <StepFields step={step} update={update} engineeringMethods={engineeringMethods} />}
+      {collapsed ? null : childKey.map((key) => rows(step[key]).length || type === 'if' || type === 'loop' || type === 'once' || type === 'while' ? (
         <div className="structured-children" key={key}>
           <div className="structured-children-title">{key === 'elseSteps' ? 'else 分支' : '子步骤'}</div>
           <StepList steps={rows(step[key])} depth={depth + 1} engineeringMethods={engineeringMethods}
@@ -272,7 +362,7 @@ function StepCard({ step, index, total, depth, onChange, onRemove, onMove, engin
             allowHooks={false} />
         </div>
       ) : null)}
-      {depth === 0 ? (
+      {collapsed || depth !== 0 ? null : (
         <div className="structured-hooks">
           {(['before', 'after'] as const).map((key) => (
             <details key={key}>
@@ -282,7 +372,7 @@ function StepCard({ step, index, total, depth, onChange, onRemove, onMove, engin
             </details>
           ))}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -306,7 +396,8 @@ function StepList({ steps, depth, onChange, allowHooks = true, engineeringMethod
       {steps.map((step, index) => (
         <StepCard key={`${depth}-${index}`} step={step} index={index} total={steps.length} depth={depth}
           engineeringMethods={engineeringMethods}
-          onChange={(next) => update(index, next)} onRemove={() => remove(index)} onMove={(offset) => move(index, offset)} />
+          onChange={(next) => update(index, next)} onRemove={() => remove(index)} onMove={(offset) => move(index, offset)}
+          onDuplicate={() => onChange([...steps.slice(0, index + 1), { ...step }, ...steps.slice(index + 1)])} />
       ))}
       <div className="row-actions">
         <Select value={newType} onChange={(event) => setNewType(event.target.value)}>

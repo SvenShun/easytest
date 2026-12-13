@@ -211,7 +211,8 @@ export function ApiScenariosPage() {
   const [editor, setEditor] = useState<EditorState>(EMPTY_EDITOR);
   const [saving, setSaving] = useState(false);
   const [editorError, setEditorError] = useState('');
-  const [editorMode, setEditorMode] = useState<'form' | 'yaml'>('yaml');
+  const [editorMode, setEditorMode] = useState<'form' | 'yaml'>('form');
+  const [formTab, setFormTab] = useState<'steps' | 'config' | 'data'>('steps');
   const [draft, setDraft] = useState<Record<string, any> | null>(null);
   const [formError, setFormError] = useState('');
   const [baseYaml, setBaseYaml] = useState('');
@@ -403,10 +404,21 @@ export function ApiScenariosPage() {
   };
 
   const insertSnippet = (snippet: string) => {
-    if (editorMode === 'form') {
+    if (editorMode === 'form' && draft) {
+      try {
+        const parsed = yamlLoad(snippet);
+        const steps = Array.isArray(parsed) ? parsed : [];
+        if (steps.length) {
+          setDraft({ ...draft, steps: [...(Array.isArray(draft.steps) ? draft.steps : []), ...steps] });
+          toastSuccess('已插入步骤模板');
+          return;
+        }
+      } catch {
+        // fall through to source mode for non-step snippets
+      }
       setEditorMode('yaml');
       setDraft(null);
-      setEditorError('模板已追加到 YAML 源码；切换回表单会重新解析');
+      setEditorError('该模板包含控制器/数据集，已追加到 YAML 源码；切换回表单会重新解析');
     }
     if (!editorOpen) {
       setEditing(null);
@@ -514,10 +526,24 @@ export function ApiScenariosPage() {
     setEditor({ ...EMPTY_EDITOR });
     setValidation(null);
     setEditorError('');
-    setEditorMode('yaml');
-    setDraft(null);
-    setFormError('');
-    setBaseYaml('');
+    setBaseYaml(EMPTY_EDITOR.yaml);
+    try {
+      const parsed = yamlLoad(EMPTY_EDITOR.yaml);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const next = parsed as Record<string, any>;
+        if (!Array.isArray(next.steps)) next.steps = [];
+        setDraft(next);
+        setEditorMode('form');
+        setFormTab('steps');
+        setFormError('');
+      } else {
+        throw new Error('默认模板不是对象');
+      }
+    } catch (err) {
+      setDraft(null);
+      setEditorMode('yaml');
+      setFormError(err instanceof Error ? err.message : '默认模板解析失败');
+    }
     setEditorOpen(true);
   };
 
@@ -532,10 +558,26 @@ export function ApiScenariosPage() {
     });
     setValidation(null);
     setEditorError('');
-    setEditorMode('yaml');
-    setDraft(null);
-    setFormError('');
+    setFormTab('steps');
     setBaseYaml(item.yaml);
+    try {
+      const parsed = yamlLoad(item.yaml);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const next = parsed as Record<string, any>;
+        if (!Array.isArray(next.steps)) next.steps = [];
+        setDraft(next);
+        setEditorMode('form');
+        setFormError('');
+      } else {
+        setDraft(null);
+        setEditorMode('yaml');
+        setFormError('YAML 根节点不是对象，已切到源码模式');
+      }
+    } catch (err) {
+      setDraft(null);
+      setEditorMode('yaml');
+      setFormError(err instanceof Error ? err.message : 'YAML 解析失败，已切到源码模式');
+    }
     setEditorOpen(true);
   };
 
@@ -729,7 +771,7 @@ export function ApiScenariosPage() {
           </div>
           <div className="row-actions">
             <Button size="sm" variant="secondary" onClick={() => insertSnippet(DATASET_SNIPPET)}>+ 数据集 datasets</Button>
-            <Button size="sm" variant="secondary" onClick={() => { setEditor({ ...EMPTY_EDITOR, name: '新场景' }); setEditing(null); setEditorOpen(true); }}>打开 YAML 编辑器</Button>
+            <Button size="sm" variant="secondary" onClick={openCreate}>打开可视化编辑器</Button>
             <Button size="sm" variant="secondary" onClick={openBatch}>批量运行</Button>
             <Button size="sm" variant="secondary" onClick={() => void openGit()}>Git 同步</Button>
             <Button size="sm" variant="secondary" onClick={() => { setImportName(''); setImportDescription(''); setImportYaml(''); setImportEnv(''); setImportError(''); setImportOpen(true); }}>导入 YAML</Button>
@@ -804,18 +846,48 @@ export function ApiScenariosPage() {
               </Callout>
               {draft ? (
                 <>
-                  <div className="form-grid-2">
-                    <Field label="总超时（秒）"><Input type="number" value={draft.timeoutSec || ''} onChange={(e) => setDraft({ ...draft, timeoutSec: e.target.value ? Number(e.target.value) : undefined })} /></Field>
-                    <Field label="失败后继续"><Select value={draft.continueOnFailure ? '1' : '0'} onChange={(e) => setDraft({ ...draft, continueOnFailure: e.target.value === '1' })}><option value="0">否</option><option value="1">是</option></Select></Field>
+                  <div className="editor-mode-tabs" role="tablist">
+                    <button type="button" className={formTab === 'steps' ? 'is-active' : ''} onClick={() => setFormTab('steps')}>步骤编排</button>
+                    <button type="button" className={formTab === 'config' ? 'is-active' : ''} onClick={() => setFormTab('config')}>基础配置</button>
+                    <button type="button" className={formTab === 'data' ? 'is-active' : ''} onClick={() => setFormTab('data')}>变量与环境</button>
                   </div>
-                  <div className="form-grid-2">
-                    <JsonField label="场景变量 variables" value={draft.variables} onChange={(variables) => setDraft({ ...draft, variables })} />
-                    <JsonField label="环境 environment" value={draft.environment} onChange={(environment) => setDraft({ ...draft, environment })} />
-                  </div>
-                  <JsonField label="数据集 datasets" value={draft.datasets} onChange={(datasets) => setDraft({ ...draft, datasets })} />
-                  <ScenarioStepEditor steps={Array.isArray(draft.steps) ? draft.steps : []}
-                    engineeringMethods={engineeringMethods}
-                    onChange={(steps) => setDraft({ ...draft, steps })} />
+                  {formTab === 'steps' ? (
+                    <>
+                      <div className="scenario-editor-summary">
+                        <Pill tone="blue">{Array.isArray(draft.steps) ? draft.steps.length : 0} 个步骤</Pill>
+                        <span>{Array.from(new Set((Array.isArray(draft.steps) ? draft.steps : []).map((step: any) => String(step.type || 'unknown')))).join(' / ') || '尚未添加步骤'}</span>
+                        <span>·</span>
+                        <span>支持步骤内变量、断言、提取、前置/后置和控制器</span>
+                      </div>
+                      <div className="row-actions" style={{ flexWrap: 'wrap' }}>
+                        <span className="capability-label">快速插入：</span>
+                        {STEP_SNIPPETS.filter((item) => ['HTTP', 'SQL', 'Groovy', 'set', 'assert', 'wait', '工程组件'].includes(item.label)).map((item) => (
+                          <Button key={item.label} size="sm" variant="ghost" onClick={() => insertSnippet(item.yaml)}>{item.label}</Button>
+                        ))}
+                      </div>
+                      <ScenarioStepEditor steps={Array.isArray(draft.steps) ? draft.steps : []}
+                        engineeringMethods={engineeringMethods}
+                        onChange={(steps) => setDraft({ ...draft, steps })} />
+                    </>
+                  ) : null}
+                  {formTab === 'config' ? (
+                    <div className="form-stack">
+                      <div className="form-grid-2">
+                        <Field label="总超时（秒）"><Input type="number" value={draft.timeoutSec || ''} onChange={(e) => setDraft({ ...draft, timeoutSec: e.target.value ? Number(e.target.value) : undefined })} /></Field>
+                        <Field label="失败后继续"><Select value={draft.continueOnFailure ? '1' : '0'} onChange={(e) => setDraft({ ...draft, continueOnFailure: e.target.value === '1' })}><option value="0">否</option><option value="1">是</option></Select></Field>
+                      </div>
+                      <Field label="场景变量 variables" hint="JSON 对象；值可引用 ${var}，敏感字段在报告中自动脱敏">
+                        <JsonField label="" value={draft.variables} onChange={(variables) => setDraft({ ...draft, variables })} />
+                      </Field>
+                    </div>
+                  ) : null}
+                  {formTab === 'data' ? (
+                    <div className="form-stack">
+                      <JsonField label="环境 environment" value={draft.environment} onChange={(environment) => setDraft({ ...draft, environment })} />
+                      <JsonField label="数据集 datasets" value={draft.datasets} onChange={(datasets) => setDraft({ ...draft, datasets })} />
+                      <div className="field-hint">数据集可通过 step 的 loop.dataset 引用；环境内 datasources 用于 SQL 步骤。</div>
+                    </div>
+                  ) : null}
                 </>
               ) : null}
             </div>

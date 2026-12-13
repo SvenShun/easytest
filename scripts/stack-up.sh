@@ -25,13 +25,27 @@ echo "  core:         http://127.0.0.1:8080"
 echo "  IoT gateway:  http://127.0.0.1:18080"
 echo "  MQTT:         127.0.0.1:1883"
 echo
-echo "Waiting for core/API agent..."
-for _ in $(seq 1 90); do
-  if curl -fsS --max-time 2 http://127.0.0.1:8080/actuator/health >/dev/null 2>&1; then break; fi
-  sleep 2
-done
+echo "Waiting for platform services..."
+wait_url() {
+  local name="$1" url="$2" attempts="${3:-90}"
+  for _ in $(seq 1 "$attempts"); do
+    if curl -fsS --max-time 2 "$url" >/dev/null 2>&1; then
+      echo "  [ready] $name"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "  [warn] $name not ready: $url" >&2
+  return 1
+}
+wait_url core http://127.0.0.1:8080/actuator/health 90 || true
+wait_url ui-execution http://127.0.0.1:8081/actuator/health 90 || true
+wait_url api-execution http://127.0.0.1:8084/actuator/health 90 || true
+wait_url web http://127.0.0.1:5173/ 90 || true
 ./scripts/seed-demo.sh || echo "[warn] demo seed skipped; run ./scripts/seed-demo.sh after services are up"
+./scripts/seed-acceptance.sh || echo "[warn] acceptance seed skipped; run ./scripts/seed-acceptance.sh after services are up"
 
-echo "Demo seed: ./scripts/seed-demo.sh"
+echo "Acceptance seed: ./scripts/seed-acceptance.sh"
+echo "Environment doctor: ./scripts/doctor.sh"
 echo "Wait for health: ./scripts/stack-status.sh"
 echo "Stop: ./scripts/stack-down.sh"

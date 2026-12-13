@@ -12,6 +12,12 @@
 ./scripts/stack-status.sh
 ```
 
+更完整的手册：
+
+- [安装与运行](INSTALL-AND-RUN.md)
+- [人工验收](ACCEPTANCE-GUIDE.md)
+- [被测应用](DEMO-AND-SUT.md)
+
 首次会构建：
 
 - core / api-execution / ui-execution / ai-runtime
@@ -31,6 +37,7 @@ http://127.0.0.1:5173
 
 ```bash
 ./scripts/seed-demo.sh
+./scripts/seed-acceptance.sh
 ```
 
 ## Docker 内验证

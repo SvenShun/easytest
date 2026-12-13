@@ -12,7 +12,20 @@
 
 ## 部署文档
 
-从其他电脑克隆和部署，请先看 **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**（前提条件、三种部署模式、远程访问、备份、排障）。
+从其他电脑克隆和部署，请先看：
+
+- [安装与运行手册](docs/INSTALL-AND-RUN.md)
+- [人工验收手册](docs/ACCEPTANCE-GUIDE.md)
+- [被测应用部署](docs/DEMO-AND-SUT.md)
+- [完整部署手册](docs/DEPLOYMENT.md)
+
+一键验收：
+
+```bash
+./scripts/stack-up.sh
+./scripts/doctor.sh
+./scripts/acceptance-smoke.sh
+```
 
 ## 组件
 
