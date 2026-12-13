@@ -77,6 +77,7 @@ DELETE /api/v1/projects/{id}/members/{memberId}
 
 ## 尚未完成
 
+- 脚本工程是否按项目隔离
 - 项目成员角色（ADMIN/TESTER/...）的细粒度权限矩阵
 - 设备批量分配/项目配额
 - 项目级配额/权限矩阵

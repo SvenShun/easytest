@@ -39,7 +39,7 @@ for name, (path, inputs) in scenarios.items():
 def find(path, keyword):
     status, data = call('GET', path + '?keyword=' + urllib.parse.quote(keyword) + '&page=1&size=100', token=token)
     if status != 200: return None
-    return next((x for x in data.get('items', []) if x.get('name') == keyword), None)
+    return next((x for x in data.get('items', []) if x.get('name') == keyword or x.get('title') == keyword), None)
 
 # API environment/cases/plan
 env = find('/api/v1/api-environments', 'IoT Docker Gateway')
